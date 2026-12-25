@@ -1,0 +1,129 @@
+(function () {
+    if (window.top !== window || document.getElementById("lyrion-go")) return;
+
+    const offline = location.protocol === "file:";
+    const host = document.createElement("div");
+    host.id = "lyrion-go";
+    document.body.appendChild(host);
+    const root = host.attachShadow({ mode: "open" });
+
+    root.innerHTML = `
+<style>
+    * { box-sizing: border-box; font-family: "JetBrains Mono", "Roboto Mono", monospace; -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
+    svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    button { display: flex; align-items: center; justify-content: center; background: #0d0d0d; color: #ddd; border: 1px solid #222; border-radius: 12px; font-size: 12px; }
+    button:active { background: #1a1a1a; }
+    button:disabled { color: #3a3a3a; border-color: #141414; background: #050505; }
+    #panel { position: fixed; inset: 0; z-index: 2147483647; background: #000; color: #ddd; overflow: auto; padding: 14px 12px; }
+    .wrap { max-width: 520px; margin: 0 auto; }
+    header { display: flex; align-items: center; gap: 10px; padding: 0 4px 14px; font-size: 16px; }
+    .logo { width: 30px; height: 22px; fill: #c6fd9c; stroke: none; }
+    #close { margin-left: auto; width: 38px; height: 38px; }
+    .card { border: 1px solid #1c1c1c; border-radius: 18px; margin-bottom: 10px; padding: 0 14px; }
+    #status { padding: 18px 14px 14px; text-align: center; transition: border-color .2s; }
+    #status.on { border-color: #c6fd9c; }
+    .line { display: flex; justify-content: center; align-items: center; gap: 10px; font-size: 18px; }
+    .dot { width: 9px; height: 9px; border-radius: 5px; background: #444; flex: none; }
+    .on .dot { background: #c6fd9c; }
+    .busy .dot { background: #e5c07b; }
+    .bad .dot { background: #e06c75; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 18px; }
+    .actions button { flex-direction: column; gap: 6px; height: 64px; }
+    .actions button:first-child:not(:disabled) { background: #c6fd9c; border-color: #c6fd9c; color: #000; }
+    h2 { margin: 18px 6px 8px; font-size: 11px; font-weight: normal; color: #666; }
+    .row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 0; font-size: 13px; }
+    .row + .row { border-top: 1px solid #131313; }
+    .row > svg { color: #c6fd9c; }
+    .text { flex: 1; min-width: 0; }
+    .value { color: #6f6f6f; font-size: 11px; margin-top: 4px; overflow-wrap: anywhere; }
+    .value:empty { display: none; }
+    .row button { padding: 9px 12px; }
+    input[type=number] { width: 76px; background: #0d0d0d; color: #ddd; border: 1px solid #222; border-radius: 12px; padding: 9px; font-size: 13px; text-align: center; outline: none; }
+    input[type=number]:focus { border-color: #c6fd9c; }
+    input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: #1c1c1c; transition: background .15s; }
+    input[type=checkbox]::after { content: ""; position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; border-radius: 9px; background: #777; transition: transform .15s; }
+    input[type=checkbox]:checked { background: #c6fd9c; }
+    input[type=checkbox]:checked::after { background: #000; transform: translateX(18px); }
+</style>
+<div id="panel" hidden><div class="wrap">
+    <header><svg class="logo" viewBox="209 327 840 627"><rect x="209" y="586" width="34" height="104" rx="17"/><rect x="297" y="474" width="34" height="324" rx="17"/><rect x="389" y="367" width="34" height="541" rx="17"/><rect x="478" y="536" width="34" height="204" rx="17"/><rect x="568" y="475" width="34" height="325" rx="17"/><rect x="656" y="327" width="34" height="626" rx="17"/><rect x="747" y="423" width="34" height="435" rx="17"/><rect x="836" y="533" width="34" height="210" rx="17"/><rect x="926" y="409" width="34" height="464" rx="17"/><rect x="1015" y="586" width="34" height="106" rx="17"/></svg><span>lyrion go</span><button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div class="card" id="status">
+        <div class="line"><span class="dot"></span><span id="state"></span></div>
+        <div class="value" id="address"></div>
+        <div class="actions">
+            <button id="start"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>start</button>
+            <button id="stop"><svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>stop</button>
+            <button id="restart"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5M17.5 3.5V7.5H13.5"/></svg>restart</button>
+        </div>
+    </div>
+    <h2>library</h2>
+    <div class="card">
+        <div class="row"><svg viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><div class="text">Music folder<div class="value" id="folder"></div></div><button id="pick">change</button></div>
+        <div class="row" id="files"><svg viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4"/></svg><div class="text">File access<div class="value">Needed to read your music</div></div><button id="allowFiles">allow</button></div>
+    </div>
+    <h2>server</h2>
+    <div class="card">
+        <div class="row"><svg viewBox="0 0 24 24"><path d="M9 3.5V8M15 3.5V8M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5v4"/></svg><div class="text">Port<div class="value">Applies after a restart</div></div><input id="port" type="number" min="1024" max="65535"></div>
+        <label class="row"><svg viewBox="0 0 24 24"><path d="M12 3.5V12M7 6.5a8 8 0 1 0 10 0"/></svg><div class="text">Start on boot</div><input id="boot" type="checkbox"></label>
+        <label class="row"><svg viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="15" height="9" rx="2"/><path d="M21 10.5v3M11.5 9.5l-2 3h4l-2 3"/></svg><div class="text">Disable battery optimisation<div class="value">Keeps the server alive in the background</div></div><input id="battery" type="checkbox"></label>
+    </div>
+</div></div>`;
+
+    const $ = id => root.getElementById(id);
+    const names = {
+        STOPPED: "Stopped",
+        INSTALLING: "Setting up, first run takes a few minutes",
+        STARTING: "Starting",
+        RUNNING: "Running",
+        STOPPING: "Stopping",
+        FAILED: "Failed"
+    };
+    const tones = { INSTALLING: "busy", STARTING: "busy", STOPPING: "busy", RUNNING: "on", FAILED: "bad" };
+
+    function refresh() {
+        if ($("panel").hidden) return;
+        const s = JSON.parse(LyrionHost.status());
+        const idle = s.state === "STOPPED" || s.state === "FAILED";
+        $("status").className = "card " + (tones[s.state] || "");
+        $("state").textContent = names[s.state];
+        $("address").textContent = s.state === "RUNNING" ? s.address : s.state === "FAILED" ? s.error : "";
+        $("start").disabled = !idle;
+        $("stop").disabled = idle || s.state === "STOPPING";
+        $("restart").disabled = s.state !== "RUNNING";
+        $("folder").textContent = s.folder;
+        if (root.activeElement !== $("port")) $("port").value = s.port;
+        $("boot").checked = s.boot;
+        $("battery").checked = s.battery;
+        $("files").hidden = s.files;
+    }
+
+    function show(visible) {
+        $("panel").hidden = !visible;
+        refresh();
+    }
+
+    window.lyrionGo = () => show(true);
+    window.lyrionGoBack = () => {
+        if (offline || $("panel").hidden) return false;
+        show(false);
+        return true;
+    };
+
+    $("close").onclick = () => show(false);
+    $("start").onclick = () => LyrionHost.start();
+    $("stop").onclick = () => LyrionHost.stop();
+    $("restart").onclick = () => LyrionHost.restart();
+    $("pick").onclick = () => LyrionHost.pickFolder();
+    $("allowFiles").onclick = () => LyrionHost.allowFiles();
+    $("battery").onclick = event => {
+        event.preventDefault();
+        LyrionHost.toggleBattery();
+    };
+    $("port").onchange = () => LyrionHost.setPort(Number($("port").value) || 0);
+    $("boot").onchange = () => LyrionHost.setBoot($("boot").checked);
+
+    $("close").hidden = offline;
+    show(offline);
+    setInterval(refresh, 500);
+})();

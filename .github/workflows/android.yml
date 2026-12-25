@@ -1,0 +1,111 @@
+name: Build Android
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime:
+    name: Runtime (${{ matrix.abi }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86, x86_64]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/checkout@v7
+        with:
+          repository: LMS-Community/slimserver
+          ref: public/9.2
+          path: slimserver
+
+      - uses: actions/checkout@v7
+        if: matrix.abi == 'x86'
+        with:
+          repository: LMS-Community/slimserver-vendor
+          path: slimserver-vendor
+
+      - name: Read source revisions
+        id: source
+        run: |
+          revision="$(git -C slimserver rev-parse HEAD)"
+          if [ -d slimserver-vendor ]; then
+            revision="$revision-$(git -C slimserver-vendor rev-parse HEAD)"
+          fi
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        id: cache
+        with:
+          path: |
+            app/src/main/assets/rootfs-${{ matrix.abi }}.*
+            app/src/main/jniLibs/${{ matrix.abi }}
+          key: runtime-${{ matrix.abi }}-${{ steps.source.outputs.revision }}-${{ hashFiles('runtime/**') }}
+
+      - uses: docker/setup-qemu-action@v4
+        if: steps.cache.outputs.cache-hit != 'true' && startsWith(matrix.abi, 'arm')
+        with:
+          platforms: arm64,arm
+
+      - name: Build server runtime
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash runtime/build.sh ${{ matrix.abi }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: runtime-${{ matrix.abi }}
+          path: |
+            app/src/main/assets/rootfs-${{ matrix.abi }}.*
+            app/src/main/jniLibs/${{ matrix.abi }}
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  apk:
+    name: Build Universal .APK
+    needs: runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: runtime-*
+          path: app/src/main
+          merge-multiple: true
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v4
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.11.1"
+          cache-provider: basic
+
+      - name: Build .APK
+        run: |
+          gradle assembleDebug
+          mv app/build/outputs/apk/debug/app-debug.apk LyrionGo.apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: LyrionGo.apk
+          archive: false
+          if-no-files-found: error
