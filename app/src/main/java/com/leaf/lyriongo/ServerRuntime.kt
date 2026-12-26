@@ -20,7 +20,7 @@ class ServerRuntime(private val context: Context) {
         get() = when (val name = File(context.applicationInfo.nativeLibraryDir).name) {
             "arm64" -> "arm64-v8a"
             "arm" -> "armeabi-v7a"
-            "x86", "x86_64" -> name
+            "x86_64" -> name
             else -> error("Unsupported architecture: $name")
         }
 

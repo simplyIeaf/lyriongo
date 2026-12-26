@@ -2,6 +2,5 @@
 build/
 local.properties
 slimserver/
-slimserver-vendor/
 app/src/main/assets/rootfs-*
 app/src/main/jniLibs/

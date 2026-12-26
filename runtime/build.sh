@@ -4,18 +4,14 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 abi="${1:-arm64-v8a}"
 source="${2:-$root/slimserver}"
-vendor="${3:-$root/slimserver-vendor}"
 assets="$root/app/src/main/assets"
 jni="$root/app/src/main/jniLibs/$abi"
 
-dockerfile=Dockerfile
-debian=trixie
 perl=5.40
 case "$abi" in
     arm64-v8a) platform=linux/arm64; cpu=aarch64; bins=(aarch64-linux); termux=aarch64 ;;
     armeabi-v7a) platform=linux/arm/v7; cpu=arm; bins=(armhf-linux arm-linux); termux=arm ;;
     x86_64) platform=linux/amd64; cpu=x86_64; bins=(x86_64-linux); termux=x86_64 ;;
-    x86) platform=linux/386; cpu=i386; bins=(i386-linux); termux=i686; dockerfile=Dockerfile.x86; debian=bookworm; perl=5.36 ;;
     *) echo "unknown ABI: $abi" >&2; exit 1 ;;
 esac
 
@@ -37,12 +33,7 @@ for bin in "${bins[@]}"; do
 done
 find "$work/lyrion/Bin" -mindepth 1 -maxdepth 1 -type d "${keep[@]}" -exec rm -rf {} +
 
-extra=()
-if [ "$abi" = x86 ]; then
-    extra=(--build-context "vendor=$vendor")
-fi
-docker build --platform "$platform" --build-arg "DEBIAN=$debian" "${extra[@]}" \
-    -t lyrion-runtime -f "$root/runtime/$dockerfile" "$work/lyrion"
+docker build --platform "$platform" -t lyrion-runtime -f "$root/runtime/Dockerfile" "$work/lyrion"
 
 docker run -d --name lyrion-test --platform "$platform" --user 1000:1000 -w /opt/lyrion lyrion-runtime \
     perl slimserver.pl --prefsdir /tmp/prefs --cachedir /tmp/cache --logdir /tmp/logs --httpport 9000 --norestart
