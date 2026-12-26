@@ -37,7 +37,8 @@
         clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
         folder: '<path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
         list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
-        info: '<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8h.01"/>'
+        info: '<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8h.01"/>',
+        speaker: '<rect x="6" y="3.500" width="12" height="17" rx="2.500"/><circle cx="12" cy="14" r="3.500"/><path d="M12 7.500h.01"/>'
     };
 
     const svg = (name, color) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="${color || "#ddd"}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
@@ -98,6 +99,7 @@
         #playerChooser table, #playerChooser td { background: none !important; }
         #playerChooser button { padding: 0 14px !important; border: 1px solid #222 !important; border-radius: 12px; background: #0d0d0d !important; color: #e4e4e4 !important; font-size: 12px; }
         #playerChooser .x-btn-split { background: none !important; padding: 0 !important; }
+        #playerChooser button { padding-left: 38px !important; background: #0d0d0d ${url("speaker", accent)} 12px center / 18px no-repeat !important; }
         #lg-help, #lg-back { position: fixed; top: 9px; right: 12px; width: 38px; height: 38px; z-index: 30; border: 1px solid #222; border-radius: 12px; background: #0d0d0d; padding: 8px; }
         #lg-help svg, #lg-back svg { display: block; width: 20px; height: 20px; }
 
@@ -105,27 +107,28 @@
         html:not([data-view="playing"]) .lg-right, html[data-view="playing"] .lg-left { visibility: hidden; pointer-events: none; }
         .lg-view .x-panel, .lg-view .x-panel-bwrap, .lg-view .x-panel-body { box-sizing: border-box; position: static !important; width: 100% !important; height: 100% !important; }
         .lg-view .x-panel:has(#leftheader), .lg-view .x-panel:has(#leftfooter), .lg-view .x-panel:has(#rightheader), .lg-view .x-panel:has(#rightfooter) { display: none !important; }
+        .x-border-panel:has(#footer):not(:has(#leftcontent, #rightcontent)) { display: none !important; }
         #leftcontent { width: 100% !important; height: 100% !important; }
         #rightcontent { height: 100% !important; overflow: auto; }
 
-        #lg-nav { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: #000; border-top: 1px solid #141414; z-index: 40; }
+        #lg-nav { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: #000; border-top: 1px solid #141414; z-index: 40001; }
         #lg-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; background: none; color: #6f6f6f; font-size: 11px; }
         html.lg-web #lg-nav { grid-auto-columns: 120px; justify-content: center; column-gap: 24px; }
         #lg-nav button span { display: flex; padding: 3px 16px; border-radius: 14px; }
         #lg-nav button svg { width: 22px; height: 22px; stroke: currentColor; }
-        html:not([data-view="playing"]) #lg-nav [data-tab="library"], html[data-view="playing"] #lg-nav [data-tab="playing"] { color: ${accent}; }
-        html:not([data-view="playing"]) #lg-nav [data-tab="library"] span, html[data-view="playing"] #lg-nav [data-tab="playing"] span { background: #142010; }
+        #lg-nav button.lg-on { color: ${accent}; }
+        #lg-nav button.lg-on span { background: #142010; }
 
         #playerControlPanel, #playerbox { height: auto !important; background: #000 !important; border: 0 !important; }
         #playerbox > div { display: flex; flex-direction: column; margin: 12px 12px 10px; padding: 0 14px; border: 1px solid #1c1c1c; border-radius: 18px; }
         #expandedPlayerPanel { order: 1; display: flex !important; flex-direction: column; align-items: center; height: auto !important; text-align: center; }
-        #ctrlCurrentArt { float: none !important; position: static !important; width: min(62vw, 280px) !important; height: min(62vw, 280px) !important; margin: 16px auto !important; }
+        #ctrlCurrentArt { float: none !important; position: static !important; width: min(52vw, 28vh, 280px) !important; height: min(52vw, 28vh, 280px) !important; margin: 14px auto 12px !important; }
         #ctrlCurrentArt img { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 14px; border: 1px solid #1c1c1c; }
         #ctrlCurrentSongInfo { position: static !important; float: none !important; margin: 0 !important; width: 100%; height: auto !important; }
         #ctrlCurrentTitle { font-size: 15px; margin-bottom: 6px; white-space: normal !important; }
         #ctrlCurrentArtist, #ctrlCurrentAlbum { font-size: 13px; margin: 3px 0; }
         #ctrlCurrentArtist a, #ctrlCurrentAlbum a { color: #888 !important; }
-        #ctrlPlaytimePanel { position: relative !important; display: flex; flex-wrap: wrap; justify-content: space-between; margin: 16px 0 16px; padding: 0; width: 100%; height: auto !important; }
+        #ctrlPlaytimePanel { position: relative !important; display: flex; flex-wrap: wrap; justify-content: space-between; margin: 10px 0 20px; padding: 0; width: 100%; height: auto !important; }
         #ctrlPlaytimePanel > div:has(#ctrlProgress) { order: -1; width: 100%; }
         #ctrlPlaytime, #ctrlPlaytimeRight { position: static !important; float: none !important; font-size: 11px; color: #777; }
         #ctrlProgress { display: flex; align-items: center; width: 100% !important; height: 24px !important; position: static !important; float: none !important; background: none !important; margin: 0 !important; }
@@ -135,7 +138,7 @@
         #ctrlProgress .progressFillRight { height: 4px !important; border-radius: 2px; background: #222 !important; }
         #ctrlProgress .progressIndicator { width: 12px !important; height: 12px !important; border-radius: 6px; background: ${accent} !important; }
 
-        #ctrlBar { order: 2; display: flex !important; justify-content: center; align-items: center; gap: 8px; width: 100%; margin-bottom: 14px; }
+        #ctrlBar { order: 2; display: flex !important; justify-content: center; align-items: center; gap: 8px; width: 100%; margin-bottom: 22px; }
         #ctrlBar tbody, #ctrlBar tr, #ctrlBar td:not([id]), #ctrlBar table:not([class*="btn"]) { display: contents !important; }
         #ctrlBar td[id], #ctrlBar td[id] > table { display: flex !important; align-items: center; justify-content: center; background: none !important; padding: 0 !important; }
         #ctrlBar [class*="btn"] td { background: none !important; padding: 0; }
@@ -153,6 +156,7 @@
         #playlistCommandSpacer table.x-btn td, #playlistCommandSpacer em { background: none !important; padding: 0 !important; }
         #playlistTab, .playlistTab { height: auto !important; padding: 0 !important; }
         #playlistCommands { margin: 0 !important; }
+        .lg-right #playlistTab { position: sticky; bottom: 0; z-index: 5; padding: 4px 0 8px !important; background: #000 !important; }
         #playlistCommandSpacer, #playlistCommandSpacer > tbody { display: block; box-sizing: border-box; }
         #playlistCommandSpacer > tbody > tr { display: flex; align-items: center; gap: 8px; height: 52px; }
         #playlistCommandSpacer > tbody > tr > td { display: block; padding: 0; }
@@ -236,7 +240,7 @@
         #browsedblist .searchResultHeader { padding-left: 6px !important; }
         table.x-btn td, table.x-btn em { background: none !important; }
         :is(#searchButton, #playerSelector, #settingsSelector) button { height: 40px !important; padding: 0 16px !important; border: 1px solid #222 !important; border-radius: 12px; background: #0d0d0d !important; color: #eee !important; font-size: 12px; }
-        #toolbar.buttonbar { position: static !important; flex: none; padding: 8px 12px !important; }
+        #toolbar.buttonbar { box-sizing: border-box; position: static !important; flex: none; width: 100% !important; padding: 8px 17px !important; }
         #toolbar.buttonbar table#ext-none, #toolbar.buttonbar > table { width: 100%; }
         #toolbar.buttonbar > table td:last-child { text-align: right; }
         #toolbar.buttonbar table.x-btn { display: inline-table; }
@@ -393,6 +397,61 @@
         .x-slider-inner { position: relative; width: auto !important; margin-right: 14px; }
         .x-slider-inner::before { content: ""; position: absolute; top: 10px; left: 0; right: -14px; height: 4px; border-radius: 2px; background: #222; }
         .x-slider-thumb { top: 5px !important; width: 14px !important; height: 14px !important; border-radius: 7px; background: ${accent} !important; }
+        #libraryInfo, #infoTab.infoTab:not(.buttonbar) { display: none !important; }
+        .lg-view.lg-right .x-panel:has(#rightcontent) { height: auto !important; }
+        .lg-view.lg-right .x-panel:has(#rightcontent) > .x-panel-bwrap { height: 100% !important; }
+        .prefs:has(> input.selectFolder), .prefs:has(> input[class*=selectFile]) { font-size: 0; }
+        table:has(#playerSelector), table:has(#playerSelector) > tbody, table:has(#playerSelector) table, table:has(#playerSelector) table tbody { display: block; width: 100% !important; }
+        table:has(> tbody > tr > td > #playerSelector) { box-sizing: border-box; width: 100% !important; margin: 0; }
+        table:has(> tbody > tr > td > #playerSelector) > tbody > tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        table:has(> tbody > tr > td > #playerSelector) > tbody > tr > td { display: block; min-width: 0; padding: 0; }
+        #playerSelector table tr, #settingsSelector table tr { display: flex; }
+        #playerSelector td, #settingsSelector td { display: block; padding: 0; }
+        #playerSelector td.x-btn-ml, #playerSelector td.x-btn-mr, #settingsSelector td.x-btn-ml, #settingsSelector td.x-btn-mr { display: none; }
+        #playerSelector td.x-btn-mc, #settingsSelector td.x-btn-mc { flex: 1; min-width: 0; }
+        #playerSelector em, #settingsSelector em, #playerSelector button, #settingsSelector button { display: block; width: 100% !important; margin: 0 !important; }
+        .prefs > input[type=submit]:only-child, .prefs > input[type=button]:only-child { width: 100%; height: 40px !important; }
+        body.help { box-sizing: border-box; margin: 0; padding: 0 14px 20px; font-size: 12px; line-height: 1.7; }
+        body.help h2 { margin: 18px 6px 8px !important; font-size: 11px; font-weight: normal; color: #666 !important; text-transform: lowercase; }
+        body.help ul, body.help ol { margin: 0; padding: 12px 14px 12px 30px; border: 1px solid #1c1c1c; border-radius: 18px; }
+        body.help .homeMenuItem { margin: 0 0 8px; padding: 0 14px !important; border: 1px solid #1c1c1c !important; border-radius: 12px; font-weight: normal; }
+        body.help a { color: ${accent} !important; }
+        body.help .homeMenuItem a { color: #e4e4e4 !important; }
+        body.help img { max-width: 100%; height: auto; }
+        body.help pre, body.help table { display: block; max-width: 100%; overflow-x: auto; }
+        :root { color-scheme: dark; }
+        iframe { background: #000 !important; color-scheme: dark; }
+        .lg-settings.lg-brand #header { justify-content: flex-start; gap: 10px; height: 56px !important; padding: 0 16px !important; }
+        .lg-brand #header::before { content: ""; width: 30px; height: 22px; background: ${logo} center / contain no-repeat; }
+        .lg-brand #header::after { content: "lyrion go"; font-size: 16px; color: #e4e4e4; }
+        .lg-settings.lg-brand #header > :not(:has(button, input, table)):not(button, input, table) { display: none !important; }
+        html.lg-frame.lg-brand body { box-sizing: border-box; padding-bottom: 64px; }
+        .prefs:has(> input.selectFolder), .prefs:has(> input[class*=selectFile]), .prefs:has(> select + input[type=submit]) { display: flex; flex-direction: column; gap: 10px; }
+        .prefs:has(> input.selectFolder) > br, .prefs:has(> input[class*=selectFile]) > br, .prefs:has(> select + input[type=submit]) > br { display: none; }
+        .prefs > input.selectFolder ~ input[type=button], .prefs > input[class*=selectFile] ~ input[type=button], .prefs > select + input[type=submit] { width: 100%; height: 40px !important; margin: 0 !important; }
+        .prefs > input.selectFolder, .prefs > input[class*=selectFile], .prefs > select, .prefs > select + input[type=submit] { flex: none; min-height: 40px; }
+        .prefs > #progressLink { text-align: center; font-size: 11px; color: #777 !important; }
+        @keyframes lg-right { from { transform: translateX(32px); opacity: 0; } }
+        @keyframes lg-left { from { transform: translateX(-32px); opacity: 0; } }
+        html.lg-frame-page body { animation: lg-right .2s ease-out; }
+        html.lg-from-right .lg-view, html.lg-from-right #maincontent, html.lg-from-right #inner_header { animation: lg-right .2s ease-out; }
+        html.lg-from-left .lg-view, html.lg-from-left #maincontent, html.lg-from-left #inner_header { animation: lg-left .2s ease-out; }
+        @media (min-width: 600px) {
+            #lg-nav, html.lg-web #lg-nav { top: 57px; right: auto; bottom: 0; width: 84px; height: auto; grid-auto-flow: row; grid-auto-columns: auto; grid-auto-rows: 68px; align-content: start; justify-content: stretch; padding-top: 8px; border-top: 0; border-right: 1px solid #141414; }
+            .lg-view { left: 85px !important; bottom: 0 !important; }
+            html.lg-frame.lg-brand body { padding-bottom: 0; }
+            html.lg-frame.lg-brand #inner_header, html.lg-frame.lg-brand #maincontent { box-sizing: border-box; padding-left: 85px !important; }
+            #settingsForm, #homeMenu, #browsedbList, #browsedblist, #mainbody, .crumblist { box-sizing: border-box; max-width: 760px; margin-left: auto !important; margin-right: auto !important; }
+            #settingsForm { width: 100%; }
+            html.lg-frame.lg-brand #settingsTabs { max-width: 736px; margin: 0 auto !important; }
+        }
+        @media (min-width: 900px) {
+            .lg-view { visibility: visible !important; pointer-events: auto !important; }
+            .lg-view.lg-left { right: 380px !important; }
+            .lg-view.lg-right { left: auto !important; width: 380px !important; border-left: 1px solid #141414; }
+            #lg-nav [data-tab="playing"], html.lg-web #lg-nav { display: none; }
+            html.lg-web .lg-view.lg-left { left: 0 !important; }
+        }
         html.lg-boot body { visibility: hidden; }
         html.lg-web a[href*="settings/"], html.lg-web #settingsBtn, html.lg-web #settingsSelector { display: none !important; }
     ` + icons;
@@ -423,10 +482,97 @@
         return element;
     }
 
+    const order = ["library", "playing", "settings", "server"];
+    let current = "library";
+
+    const stored = () => {
+        try {
+            return (app ? LyrionHost.tab() : sessionStorage.getItem("lg-tab")) || "library";
+        } catch (e) {
+            return "library";
+        }
+    };
+
+    const remember = tab => {
+        try {
+            if (app) LyrionHost.setTab(tab);
+            else sessionStorage.setItem("lg-tab", tab);
+        } catch (e) {}
+    };
+
+    function slide(from, to) {
+        const root = document.documentElement;
+        root.classList.remove("lg-from-left", "lg-from-right");
+        if (from === to) return;
+        void root.offsetWidth;
+        const name = order.indexOf(to) > order.indexOf(from) ? "lg-from-right" : "lg-from-left";
+        root.classList.add(name);
+        setTimeout(() => root.classList.remove(name), 220);
+    }
+
+    function mark(tab) {
+        current = tab;
+        remember(tab);
+        document.querySelectorAll("#lg-nav button").forEach(element => element.classList.toggle("lg-on", element.dataset.tab === tab));
+    }
+
+    window.lyrionTab = mark;
+
     const view = name => {
+        slide(current, name);
         document.documentElement.dataset.view = name;
+        mark(name);
         window.dispatchEvent(new Event("resize"));
     };
+
+    function navigation() {
+        const home = !!document.getElementById("leftcontent");
+        const settings = location.pathname.startsWith("/settings/");
+        const hide = () => window.lyrionPanelHide && window.lyrionPanelHide();
+        const show = tab => {
+            hide();
+            if (home) return view(tab);
+            remember(tab);
+            location.href = "/";
+        };
+        const nav = document.createElement("nav");
+        nav.id = "lg-nav";
+        [
+            ["library", "Library", () => show("library")],
+            ["playing", "Playing", () => show("playing")],
+            ["settings", "Settings", () => {
+                hide();
+                if (settings) return mark("settings");
+                remember("settings");
+                const link = document.getElementById("settingsBtn");
+                location.href = link ? link.href : "/settings/index.html";
+            }],
+            ["server", "Server", () => window.lyrionGo && window.lyrionGo()]
+        ].filter(([tab]) => app || order.indexOf(tab) < 2).forEach(([tab, label, action]) => {
+            const element = document.createElement("button");
+            element.dataset.tab = tab;
+            element.innerHTML = `<span>${svg(tab).replace('stroke="#ddd"', 'stroke="currentColor"')}</span>${label}`;
+            element.onclick = action;
+            nav.appendChild(element);
+        });
+        document.body.appendChild(nav);
+    }
+
+    function scale() {
+        const short = Math.min(screen.width, screen.height);
+        const root = document.documentElement;
+        const meta = document.querySelector("meta[name=viewport]") || document.head.appendChild(document.createElement("meta"));
+        meta.name = "viewport";
+        if (short < 600) {
+            const factor = Math.min(1.15, Math.max(0.85, short / 390));
+            meta.content = `width=${Math.round(screen.width / factor)}, user-scalable=no`;
+            root.style.zoom = "";
+        } else {
+            meta.content = "width=device-width, initial-scale=1";
+            const factor = Math.min(1.35, Math.max(1, Math.min(screen.width / 1440, screen.height / 800)));
+            root.style.zoom = factor > 1.01 ? factor : "";
+        }
+    }
 
     function mainPage() {
         const outer = id => document.getElementById(id).closest(".x-border-panel").parentElement.closest(".x-border-panel");
@@ -436,35 +582,33 @@
 
         button("lg-help", "help", "Help", () => location.href = "/html/docs/help.html");
 
-        const nav = document.createElement("nav");
-        nav.id = "lg-nav";
-        const tabs = [
-            ["library", "library", "Library", () => view("library")],
-            ["playing", "playing", "Playing", () => view("playing")],
-            ["settings", "settings", "Settings", () => location.href = document.getElementById("settingsBtn").href],
-            ["server", "server", "Server", () => window.lyrionGo()]
-        ].filter(([tab]) => app || (tab !== "settings" && tab !== "server"));
-        tabs.forEach(([tab, icon, label, action]) => {
-            const element = document.createElement("button");
-            element.dataset.tab = tab;
-            element.innerHTML = `<span>${svg(icon).replace('stroke="#ddd"', 'stroke="currentColor"')}</span>${label}`;
-            element.onclick = action;
-            nav.appendChild(element);
-        });
-        document.body.appendChild(nav);
+        navigation();
 
         document.querySelector(".lg-right").addEventListener("click", event => {
             if (event.target.closest('a[target="browser"]')) view("library");
         }, true);
 
-        view("library");
+        const tab = stored() === "playing" ? "playing" : "library";
+        const before = current;
+        current = tab;
+        view(tab);
+        current = before;
+        slide(document.referrer.includes("/settings/") ? "settings" : tab, tab);
+        current = tab;
     }
 
     function settingsPage(title) {
         if (document.getElementById("maincontent")) document.documentElement.classList.add("lg-frame");
         document.documentElement.style.setProperty("--title", JSON.stringify(title));
         document.documentElement.classList.add("lg-settings");
-        button("lg-back", "back", "Back", () => location.href = "/");
+        if (title === "Settings" && app) {
+            document.documentElement.classList.add("lg-brand");
+            navigation();
+            mark("settings");
+            slide("library", "settings");
+        } else {
+            button("lg-back", "back", "Back", () => location.href = "/");
+        }
         if (document.getElementById("maincontent")) {
             const save = button("lg-save", "check", "Save changes", () => {
                 const target = document.querySelector("#save button");
@@ -571,7 +715,13 @@
     }
 
     style(document);
-    if (window.top !== window) return;
+    if (window.top !== window) {
+        document.documentElement.classList.add("lg-frame-page");
+        return;
+    }
+
+    scale();
+    window.addEventListener("orientationchange", () => setTimeout(scale, 200));
 
     const root = document.documentElement;
     root.classList.add("lg-boot");

@@ -6,6 +6,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -33,6 +34,7 @@ class MainActivity : Activity() {
     private var clearHistory = false
     private var pickField = ""
     private var servedPort = 0
+    @Volatile private var tab = "library"
     private var pickFilter = ""
 
     private val watch = object : Runnable {
@@ -49,6 +51,9 @@ class MainActivity : Activity() {
         settings = Settings(this)
         web = WebView(this)
         web.settings.javaScriptEnabled = true
+        web.settings.useWideViewPort = true
+        web.settings.loadWithOverviewMode = true
+        web.setBackgroundColor(Color.BLACK)
         web.settings.domStorageEnabled = true
         web.settings.javaScriptCanOpenWindowsAutomatically = true
         web.settings.allowFileAccess = false
@@ -216,6 +221,14 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+        @JavascriptInterface
+        fun tab(): String = tab
+
+        @JavascriptInterface
+        fun setTab(name: String) {
+            tab = name
+        }
+
         @JavascriptInterface
         fun status(): String = JSONObject()
             .put("state", Server.state.name)

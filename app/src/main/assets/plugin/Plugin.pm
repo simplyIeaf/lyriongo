@@ -51,6 +51,7 @@ sub initPlugin {
             $response->header('X-Content-Type-Options' => 'nosniff');
             if (ref $body && defined $$body) {
                 my $page = $$body;
+                $page =~ s{<head>}{<head><meta name="color-scheme" content="dark"><style>html,body{background:#000}</style>}i;
                 if ($page =~ s{</head>}{<script src="/plugins/LyrionGo/web.js?v=$version"></script></head>}i) {
                     use bytes;
                     splice(@_, 2, 1, \$page);
