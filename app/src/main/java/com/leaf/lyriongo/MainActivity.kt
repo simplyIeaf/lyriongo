@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private lateinit var settings: Settings
     private val handler = Handler(Looper.getMainLooper())
     private var showingServer = false
+    private var stale = false
     private var clearHistory = false
     private var pickField = ""
     private var servedPort = 0
@@ -39,10 +40,16 @@ class MainActivity : Activity() {
 
     private val watch = object : Runnable {
         override fun run() {
-            val running = Server.state == Server.State.RUNNING
-            if (running != showingServer) show(running)
+            sync()
             handler.postDelayed(this, 1000)
         }
+    }
+
+    private fun sync() {
+        val running = Server.state == Server.State.RUNNING
+        if (!running && showingServer) stale = true
+        if (tab == "server") return
+        if (running != showingServer || (running && (stale || servedPort != settings.port))) show(running)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -87,6 +94,7 @@ class MainActivity : Activity() {
                 }
             }
         }
+        web.clearCache(true)
         setContentView(web)
         show(Server.state == Server.State.RUNNING)
 
@@ -181,6 +189,7 @@ class MainActivity : Activity() {
 
     private fun show(server: Boolean) {
         showingServer = server
+        stale = false
         clearHistory = true
         servedPort = settings.port
         if (server) CookieManager.getInstance().setCookie(settings.url, "lyriongo=${settings.token}; path=/; HttpOnly; SameSite=Strict")
@@ -227,6 +236,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun setTab(name: String) {
             tab = name
+            runOnUiThread { sync() }
         }
 
         @JavascriptInterface
@@ -283,6 +293,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun setBoot(enabled: Boolean) {
             settings.startOnBoot = enabled
+            if (enabled) runOnUiThread { if (!batteryUnrestricted()) askBattery() }
         }
 
         @JavascriptInterface

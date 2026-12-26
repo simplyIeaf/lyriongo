@@ -1,12 +1,16 @@
 package com.leaf.lyriongo
 
 import android.content.Context
+import android.os.Environment
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.Inet4Address
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
+import java.net.ServerSocket
 import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -22,79 +26,55 @@ object Server {
     @Volatile var listener: (() -> Unit)? = null
 
     @Volatile private var process: Process? = null
-    @Volatile private var stopping = false
-    @Volatile private var crashes = 0
+    @Volatile var wanted = false
+        private set
+    @Volatile private var restarting = false
+    private var crashes = 0
+    private var since = 0L
     private val worker = Executors.newSingleThreadExecutor()
 
+    @Synchronized
     fun start(context: Context) {
-        stopping = false
-        crashes = 0
-        worker.execute { boot(context.applicationContext) }
+        if (wanted && (state == State.RUNNING || state == State.STARTING || state == State.INSTALLING)) return
+        wanted = true
+        request(context)
     }
 
+    @Synchronized
     fun stop(context: Context, done: () -> Unit = {}) {
-        stopping = true
+        wanted = false
+        restarting = false
+        request(context, done)
+    }
+
+    @Synchronized
+    fun restart(context: Context) {
+        if (restarting) return
+        if (wanted && (state == State.STARTING || state == State.INSTALLING || state == State.STOPPING)) return
+        wanted = true
+        restarting = true
+        request(context)
+    }
+
+    private fun request(context: Context, done: () -> Unit = {}) {
+        val app = context.applicationContext
         worker.execute {
-            halt(Settings(context))
+            reconcile(app)
             done()
         }
     }
 
-    fun restart(context: Context) {
-        stop(context)
-        start(context)
-    }
-
-    private fun update(next: State, message: String = "") {
-        state = next
-        error = message
-        listener?.invoke()
-    }
-
-    private fun boot(context: Context) {
-        if (stopping || process?.isAlive == true) return
-        val settings = Settings(context)
-        val runtime = ServerRuntime(context)
+    private fun reconcile(context: Context) {
         try {
-            if (!Storage.allowed(context)) {
-                update(State.FAILED, "Allow file access, then press start")
-                return
+            if (restarting) {
+                restarting = false
+                halt(Settings(context))
             }
-            if (runtime.needsInstall) {
-                update(State.INSTALLING)
-                runtime.install()
-            }
-            if (stopping) return
-            update(State.STARTING)
-            val started = runtime.launch(settings.port)
-            process = started
-            val since = System.currentTimeMillis()
-            thread {
-                val code = started.waitFor()
-                if (process !== started || stopping) return@thread
-                if (System.currentTimeMillis() - since > 600_000) crashes = 0
-                if (state == State.RUNNING && crashes < 3) {
-                    crashes++
-                    update(State.STARTING)
-                    worker.execute { boot(context) }
-                } else {
-                    update(State.FAILED, "Server exited with code $code")
-                }
-            }
-            val deadline = System.currentTimeMillis() + 300_000
-            while (!stopping && started.isAlive) {
-                if (rpc(settings, "serverstatus", 0, 0) != null) {
-                    configure(settings)
-                    update(State.RUNNING)
-                    return
-                }
-                if (System.currentTimeMillis() > deadline) {
-                    started.destroyForcibly()
-                    process = null
-                    update(State.FAILED, "Server did not respond on port ${settings.port}")
-                    return
-                }
-                Thread.sleep(1000)
+            if (!wanted) {
+                halt(Settings(context))
+            } else if (process?.isAlive != true) {
+                crashes = 0
+                boot(context)
             }
         } catch (e: Exception) {
             process?.destroyForcibly()
@@ -103,13 +83,106 @@ object Server {
         }
     }
 
+    private fun interrupted() = !wanted || restarting
+
+    private fun update(next: State, message: String = "") {
+        state = next
+        error = message
+        listener?.invoke()
+    }
+
+    private fun boot(context: Context) {
+        val settings = Settings(context)
+        val runtime = ServerRuntime(context)
+        update(State.STARTING)
+        var waited = 0
+        while (Environment.getExternalStorageState() != Environment.MEDIA_MOUNTED && waited++ < 60 && !interrupted()) {
+            Thread.sleep(1000)
+        }
+        if (interrupted()) return
+        if (!Storage.allowed(context)) {
+            update(State.FAILED, "Allow file access, then press start")
+            return
+        }
+        if (runtime.needsInstall) {
+            update(State.INSTALLING)
+            runtime.install()
+        }
+        if (interrupted()) return
+        update(State.STARTING)
+        if (!portFree(settings.port)) {
+            update(State.FAILED, "Port ${settings.port} is already in use")
+            return
+        }
+        val started = runtime.launch(settings.port)
+        process = started
+        since = System.currentTimeMillis()
+        watch(context, started)
+        val deadline = System.currentTimeMillis() + 300_000
+        while (!interrupted() && started.isAlive) {
+            if (rpc(settings, "serverstatus", 0, 0) != null) {
+                configure(settings)
+                update(State.RUNNING)
+                return
+            }
+            if (System.currentTimeMillis() > deadline) {
+                started.destroyForcibly()
+                process = null
+                update(State.FAILED, "Server did not respond on port ${settings.port}")
+                return
+            }
+            Thread.sleep(500)
+        }
+        if (!interrupted() && !started.isAlive) {
+            process = null
+            update(State.FAILED, "Server exited with code ${started.exitValue()}, see Logs/output.log")
+        }
+    }
+
+    private fun watch(context: Context, started: Process) {
+        thread {
+            val code = started.waitFor()
+            worker.execute {
+                if (process !== started || interrupted() || state != State.RUNNING) return@execute
+                process = null
+                if (System.currentTimeMillis() - since > 600_000) crashes = 0
+                if (crashes < 3) {
+                    crashes++
+                    try {
+                        boot(context)
+                    } catch (e: Exception) {
+                        update(State.FAILED, e.message ?: e.javaClass.simpleName)
+                    }
+                } else {
+                    update(State.FAILED, "Server exited with code $code, see Logs/output.log")
+                }
+            }
+        }
+    }
+
+    private fun portFree(port: Int): Boolean {
+        repeat(10) {
+            try {
+                ServerSocket().use {
+                    it.reuseAddress = true
+                    it.bind(InetSocketAddress(port))
+                }
+                return true
+            } catch (e: IOException) {
+                Thread.sleep(500)
+            }
+        }
+        return false
+    }
+
     private fun halt(settings: Settings) {
         val running = process
         process = null
         if (running != null && running.isAlive) {
+            val answering = state == State.RUNNING
             update(State.STOPPING)
-            rpc(settings, "stopserver")
-            if (!running.waitFor(15, TimeUnit.SECONDS)) running.destroyForcibly().waitFor()
+            if (answering) rpc(settings, "stopserver") else running.destroy()
+            if (!running.waitFor(if (answering) 15 else 5, TimeUnit.SECONDS)) running.destroyForcibly().waitFor()
         }
         update(State.STOPPED)
     }

@@ -3,6 +3,7 @@
     window.lyrionWeb = true;
 
     const app = !!window.LyrionHost;
+    const embedded = window.top !== window && window.name === "lg-settings" && location.pathname.startsWith("/settings/");
 
     const accent = "#c6fd9c";
     const paths = {
@@ -293,6 +294,20 @@
         .x-menu-item { color: #e4e4e4 !important; padding-top: 8px !important; padding-bottom: 8px !important; border: 0 !important; border-radius: 10px; }
         .x-window, .x-window-tl, .x-window-tr, .x-window-tc, .x-window-ml, .x-window-mr, .x-window-mc, .x-window-bl, .x-window-br, .x-window-bc { background: #0a0a0a !important; color: #e4e4e4 !important; }
         .x-shadow { display: none !important; }
+        .x-window-dlg { box-sizing: content-box; border: 1px solid #222; border-radius: 18px; background: #0a0a0a !important; overflow: hidden; }
+        .x-window-dlg * { background-image: none !important; border-color: transparent !important; }
+        .x-window-dlg .x-window-header-text { color: #e4e4e4 !important; font-size: 14px; font-weight: normal; }
+        .x-window-dlg .x-window-header { padding: 8px 6px !important; }
+        .x-window-dlg .ext-mb-content, .x-window-dlg .ext-mb-content * { color: #bbb !important; font-size: 12px; line-height: 1.6; }
+        .x-window-dlg .ext-mb-icon { display: none; }
+        .x-window-dlg table.x-btn td, .x-window-dlg table.x-btn em { background: none !important; padding: 0 !important; }
+        .x-window-dlg table.x-btn button { height: 36px !important; min-width: 72px; padding: 0 12px !important; border: 1px solid #222 !important; border-radius: 12px; background: #0d0d0d !important; color: #eee !important; font-size: 12px; }
+        .x-window-dlg table.x-btn button:active { background: #1a1a1a !important; }
+        .ext-el-mask { background: #000 !important; opacity: .7 !important; }
+        #lg-settings { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; z-index: 35000; visibility: hidden; }
+        #lg-settings.lg-open { visibility: visible; }
+        html.lg-from-right #lg-settings.lg-open { animation: lg-right .2s ease-out; }
+        html.lg-from-left #lg-settings.lg-open { animation: lg-left .2s ease-out; }
 
         .lg-settings #header { padding-left: 62px !important; }
         #lg-back { left: 12px; right: auto; }
@@ -360,7 +375,8 @@
         .prefs:has(> input[type=radio] + input[type=text]) > input[type=radio] { grid-column: 1; }
         .prefs:has(> input[type=radio] + input[type=text]) > input[type=radio] + input[type=text] { grid-column: 2; width: 100% !important; }
         div.agreementBox { width: 100% !important; box-sizing: border-box; }
-        #pluginButtonBar { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: calc(100vw - 24px); }
+        #pluginButtonBar { display: flex; flex: 1; align-items: center; gap: 8px; box-sizing: border-box; min-width: 0; }
+        #toolbar.buttonbar:has(#pluginButtonBar) > table:not(:has(#pluginButtonBar)) { display: none; }
         #toolbar.buttonbar:has(#pluginButtonBar) { justify-content: flex-start; padding: 8px 12px !important; }
         #toolbar.buttonbar:has(#pluginButtonBar) td { display: block; padding: 0; text-align: left !important; }
         #pluginButtonBar #filterChooser, #pluginButtonBar #filterChooser table { display: block; margin: 0; }
@@ -391,6 +407,11 @@
         #pluginButtonBar #filterChooser td:has(> i) { display: none !important; }
         #pluginButtonBar #filterChooser em { display: block; margin: 0 !important; height: 40px; }
         #pluginButtonBar #filterChooser button { margin: 0; height: 40px !important; }
+        #pluginButtonBar #filterChooser { flex: none; width: 138px !important; }
+        #pluginButtonBar #filterChooser table { width: 138px !important; }
+        #pluginButtonBar #filterChooser button { width: 138px !important; padding: 0 8px !important; font-size: 11px !important; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        #pluginButtonBar #filterChooser > select { box-sizing: border-box; width: 138px; height: 40px; margin: 0; padding: 0 8px; border: 1px solid #222; border-radius: 12px; background: #0d0d0d; color: #eee; font: 11px "JetBrains Mono", "Roboto Mono", monospace; }
+        #pluginButtonBar #filterInput { box-sizing: border-box; border: 1px solid #222 !important; border-radius: 12px; background: #0d0d0d !important; color: #eee !important; padding: 0 12px !important; }
         .x-slider-horz, .x-slider-end, .x-slider-inner { height: 24px !important; background: none !important; padding: 0 !important; }
         .x-slider-horz { width: 100% !important; margin-bottom: 8px; }
         .x-slider-end { width: 100%; }
@@ -518,7 +539,41 @@
 
     window.lyrionTab = mark;
 
+    let stale = 0;
+
+    const settingsOpen = () => !!document.querySelector("#lg-settings.lg-open");
+
+    function settingsFrame() {
+        let frame = document.getElementById("lg-settings");
+        if (frame) return frame;
+        frame = document.createElement("iframe");
+        frame.id = frame.name = "lg-settings";
+        const link = document.getElementById("settingsBtn");
+        frame.src = link && link.href ? link.href : "/settings/index.html";
+        document.body.appendChild(frame);
+        return frame;
+    }
+
+    function openSettings() {
+        const frame = settingsFrame();
+        clearTimeout(stale);
+        frame.classList.add("lg-open");
+        slide(current, "settings");
+        mark("settings");
+    }
+
+    function closeSettings() {
+        if (!settingsOpen()) return;
+        const frame = settingsFrame();
+        frame.classList.remove("lg-open");
+        stale = setTimeout(() => {
+            const content = frame.contentDocument && frame.contentDocument.getElementById("maincontent");
+            if (content && content.contentDocument && !edited(content.contentDocument)) frame.contentWindow.location.reload();
+        }, 30000);
+    }
+
     const view = name => {
+        closeSettings();
         slide(current, name);
         document.documentElement.dataset.view = name;
         mark(name);
@@ -542,6 +597,7 @@
             ["playing", "Playing", () => show("playing")],
             ["settings", "Settings", () => {
                 hide();
+                if (home) return openSettings();
                 if (settings) return mark("settings");
                 remember("settings");
                 const link = document.getElementById("settingsBtn");
@@ -588,13 +644,15 @@
             if (event.target.closest('a[target="browser"]')) view("library");
         }, true);
 
-        const tab = stored() === "playing" ? "playing" : "library";
-        const before = current;
-        current = tab;
-        view(tab);
-        current = before;
-        slide(document.referrer.includes("/settings/") ? "settings" : tab, tab);
-        current = tab;
+        window.lyrionShow = view;
+        const saved = stored();
+        document.documentElement.dataset.view = saved === "playing" ? "playing" : "library";
+        current = saved;
+        window.dispatchEvent(new Event("resize"));
+        if (app && saved === "settings") openSettings();
+        else mark(saved);
+        if (app && saved === "server" && window.lyrionGo) window.lyrionGo(true);
+        if (app) setTimeout(settingsFrame, 1200);
     }
 
     function settingsPage(title) {
@@ -603,9 +661,10 @@
         document.documentElement.classList.add("lg-settings");
         if (title === "Settings" && app) {
             document.documentElement.classList.add("lg-brand");
-            navigation();
-            mark("settings");
-            slide("library", "settings");
+            if (!embedded) {
+                navigation();
+                mark("settings");
+            }
         } else {
             button("lg-back", "back", "Back", () => location.href = "/");
         }
@@ -621,7 +680,13 @@
         }
         document.addEventListener("click", event => {
             if (event.target.closest("table.x-btn, button") && /^close$/i.test(event.target.textContent.trim())) {
-                location.href = "/";
+                if (embedded) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    window.parent.lyrionShow("library");
+                } else {
+                    location.href = "/";
+                }
             }
         }, true);
     }
@@ -715,20 +780,28 @@
     }
 
     style(document);
-    if (window.top !== window) {
-        document.documentElement.classList.add("lg-frame-page");
+    if (window.top !== window && !embedded) {
+        try {
+            if (window.top.document.documentElement.classList.contains("lg-ready")) document.documentElement.classList.add("lg-frame-page");
+        } catch (e) {}
+        document.addEventListener("DOMContentLoaded", () => {
+            style(document);
+            trim(document);
+        });
         return;
     }
 
-    scale();
-    window.addEventListener("orientationchange", () => setTimeout(scale, 200));
+    if (!embedded) {
+        scale();
+        window.addEventListener("orientationchange", () => setTimeout(scale, 200));
+    }
 
     const root = document.documentElement;
     root.classList.add("lg-boot");
     if (!app) root.classList.add("lg-web");
 
     window.lyrionWebBack = () => {
-        if (root.dataset.view === "playing") {
+        if (settingsOpen() || root.dataset.view === "playing") {
             view("library");
             return true;
         }
@@ -741,6 +814,7 @@
         else if (document.getElementById("leftcontent")) mainPage();
         style(document);
         root.classList.remove("lg-boot");
+        if (!embedded) setTimeout(() => root.classList.add("lg-ready"), 1500);
 
         setInterval(() => {
             style(document);

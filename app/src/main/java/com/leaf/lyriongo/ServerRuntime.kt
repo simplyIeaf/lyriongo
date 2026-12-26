@@ -97,7 +97,13 @@ class ServerRuntime(private val context: Context) {
             "--norestart"
         )
 
-        val builder = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(File(Storage.logs, "output.log"))
+        val output = File(Storage.logs, "output.log")
+        if (output.length() > 0) {
+            val previous = File(Storage.logs, "output.previous.log")
+            previous.delete()
+            output.renameTo(previous)
+        }
+        val builder = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output)
         builder.environment().apply {
             clear()
             put("PROOT_LOADER", "$native/libproot_loader.so")

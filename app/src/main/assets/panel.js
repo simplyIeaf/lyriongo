@@ -133,13 +133,14 @@
         element.classList.add("slide");
     }
 
-    function show(tab) {
+    function show(tab, moving) {
         const server = tab === "server";
+        if (offline && !server && JSON.parse(LyrionHost.status()).state === "RUNNING") return;
         $("panel").hidden = false;
         $("server").hidden = !server;
         $("empty").hidden = server;
         root.querySelectorAll("nav button").forEach(element => element.classList.toggle("on", element.dataset.tab === tab));
-        animate($(server ? "server" : "empty"));
+        if (moving) animate($(server ? "server" : "empty"));
         refresh();
     }
 
@@ -147,15 +148,15 @@
         $("panel").hidden = true;
     }
 
-    window.lyrionGo = () => {
-        show("server");
+    window.lyrionGo = quiet => {
+        show("server", !quiet);
         if (window.lyrionTab) window.lyrionTab("server");
     };
     window.lyrionPanelHide = hide;
     window.lyrionGoBack = () => {
         if (offline || $("panel").hidden) return false;
         hide();
-        if (window.lyrionTab) window.lyrionTab(location.pathname.startsWith("/settings/") ? "settings" : document.documentElement.dataset.view || "library");
+        if (window.lyrionTab) window.lyrionTab(location.pathname.startsWith("/settings/") || document.querySelector("#lg-settings.lg-open") ? "settings" : document.documentElement.dataset.view || "library");
         return true;
     };
 
@@ -165,7 +166,7 @@
         element.innerHTML = `<span><svg viewBox="0 0 24 24">${icons[tab]}</svg></span>${tab[0].toUpperCase() + tab.slice(1)}`;
         element.onclick = () => {
             LyrionHost.setTab(tab);
-            show(tab);
+            show(tab, true);
         };
         root.querySelector("nav").appendChild(element);
     });
@@ -184,6 +185,6 @@
     $("boot").onchange = () => LyrionHost.setBoot($("boot").checked);
 
     if (offline) show(LyrionHost.tab());
-    else if (LyrionHost.tab() === "server") window.lyrionGo();
+    else if (LyrionHost.tab() === "server") window.lyrionGo(true);
     setInterval(refresh, 500);
 })();

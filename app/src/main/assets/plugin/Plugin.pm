@@ -49,6 +49,8 @@ sub initPlugin {
         if (($response->content_type || '') =~ m{^text/html}) {
             $response->header('X-Frame-Options' => 'SAMEORIGIN');
             $response->header('X-Content-Type-Options' => 'nosniff');
+            $response->header('Cache-Control' => 'no-store');
+            $response->remove_header('Expires', 'Last-Modified', 'ETag');
             if (ref $body && defined $$body) {
                 my $page = $$body;
                 $page =~ s{<head>}{<head><meta name="color-scheme" content="dark"><style>html,body{background:#000}</style>}i;

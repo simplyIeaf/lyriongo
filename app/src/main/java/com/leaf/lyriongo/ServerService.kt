@@ -8,6 +8,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
@@ -18,6 +21,8 @@ class ServerService : Service() {
     private var wifiLock: WifiManager.WifiLock? = null
     private var multicastLock: WifiManager.MulticastLock? = null
 
+    private var network: ConnectivityManager.NetworkCallback? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -25,9 +30,17 @@ class ServerService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "Server", NotificationManager.IMPORTANCE_LOW)
         )
-        Server.listener = {
-            getSystemService(NotificationManager::class.java).notify(ID, notification())
+        Server.listener = { refresh() }
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = refresh()
+            override fun onLost(network: Network) = refresh()
         }
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(callback)
+        network = callback
+    }
+
+    private fun refresh() {
+        if (Server.listener != null) getSystemService(NotificationManager::class.java).notify(ID, notification())
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -42,7 +55,7 @@ class ServerService : Service() {
         if (action == STOP) {
             settings.wanted = false
             Server.stop(this) {
-                if (stopSelfResult(startId)) {
+                if (!Server.wanted && stopSelfResult(startId)) {
                     Server.listener = null
                     stopForeground(STOP_FOREGROUND_REMOVE)
                 }
@@ -51,6 +64,7 @@ class ServerService : Service() {
         }
 
         settings.wanted = true
+        Server.listener = { refresh() }
         lock()
         if (action == RESTART) Server.restart(this) else Server.start(this)
         return START_STICKY
@@ -58,6 +72,8 @@ class ServerService : Service() {
 
     override fun onDestroy() {
         Server.listener = null
+        network?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
+        network = null
         wakeLock?.takeIf { it.isHeld }?.release()
         wifiLock?.takeIf { it.isHeld }?.release()
         multicastLock?.takeIf { it.isHeld }?.release()
@@ -80,9 +96,6 @@ class ServerService : Service() {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
-        val stop = PendingIntent.getService(
-            this, 1, Intent(this, ServerService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE
-        )
         val text = when (Server.state) {
             Server.State.RUNNING -> Server.address(Settings(this).port)
             Server.State.INSTALLING -> "Setting up for the first time"
@@ -93,12 +106,22 @@ class ServerService : Service() {
         }
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Lyrion Go")
+            .setContentTitle("Server")
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
+            .setOnlyAlertOnce(true)
+            .addAction(action(1, "Start", START))
+            .addAction(action(2, "Stop", STOP))
+            .addAction(action(3, "Restart", RESTART))
             .build()
+    }
+
+    private fun action(code: Int, label: String, name: String): Notification.Action {
+        val intent = PendingIntent.getService(
+            this, code, Intent(this, ServerService::class.java).setAction(name), PendingIntent.FLAG_IMMUTABLE
+        )
+        return Notification.Action.Builder(null, label, intent).build()
     }
 
     companion object {
