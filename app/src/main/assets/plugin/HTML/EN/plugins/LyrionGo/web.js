@@ -1,6 +1,8 @@
 (function () {
-    if (window.top !== window || window.lyrionWeb) return;
+    if (window.lyrionWeb) return;
     window.lyrionWeb = true;
+
+    const app = !!window.LyrionHost;
 
     const accent = "#c6fd9c";
     const paths = {
@@ -106,8 +108,9 @@
         #leftcontent { width: 100% !important; height: 100% !important; }
         #rightcontent { height: 100% !important; overflow: auto; }
 
-        #lg-nav { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; display: grid; grid-template-columns: repeat(4, 1fr); background: #000; border-top: 1px solid #141414; z-index: 40; }
+        #lg-nav { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: #000; border-top: 1px solid #141414; z-index: 40; }
         #lg-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; background: none; color: #6f6f6f; font-size: 11px; }
+        html.lg-web #lg-nav { grid-auto-columns: 120px; justify-content: center; column-gap: 24px; }
         #lg-nav button span { display: flex; padding: 3px 16px; border-radius: 14px; }
         #lg-nav button svg { width: 22px; height: 22px; stroke: currentColor; }
         html:not([data-view="playing"]) #lg-nav [data-tab="library"], html[data-view="playing"] #lg-nav [data-tab="playing"] { color: ${accent}; }
@@ -390,6 +393,8 @@
         .x-slider-inner { position: relative; width: auto !important; margin-right: 14px; }
         .x-slider-inner::before { content: ""; position: absolute; top: 10px; left: 0; right: -14px; height: 4px; border-radius: 2px; background: #222; }
         .x-slider-thumb { top: 5px !important; width: 14px !important; height: 14px !important; border-radius: 7px; background: ${accent} !important; }
+        html.lg-boot body { visibility: hidden; }
+        html.lg-web a[href*="settings/"], html.lg-web #settingsBtn, html.lg-web #settingsSelector { display: none !important; }
     ` + icons;
 
     function style(doc) {
@@ -438,7 +443,7 @@
             ["playing", "playing", "Playing", () => view("playing")],
             ["settings", "settings", "Settings", () => location.href = document.getElementById("settingsBtn").href],
             ["server", "server", "Server", () => window.lyrionGo()]
-        ];
+        ].filter(([tab]) => app || (tab !== "settings" && tab !== "server"));
         tabs.forEach(([tab, icon, label, action]) => {
             const element = document.createElement("button");
             element.dataset.tab = tab;
@@ -518,6 +523,30 @@
         if (element.lastChild.textContent !== label) element.lastChild.textContent = label;
     }
 
+    function browse(doc) {
+        const browser = app && (doc.defaultView.SqueezeJS?.UI?.FilesystemBrowser || doc.defaultView.FilesystemBrowser);
+        if (browser && !browser.lyrion) {
+            browser.lyrion = true;
+            browser.show = (field, filter) => {
+                const input = doc.getElementById(field);
+                LyrionHost.pick(field, filter || "", input ? input.value : "");
+            };
+        }
+        doc.querySelectorAll("iframe").forEach(frame => {
+            if (frame.contentDocument && frame.contentDocument.defaultView) browse(frame.contentDocument);
+        });
+    }
+
+    window.lyrionPicked = (field, path) => {
+        const find = doc => doc.getElementById(field) || [...doc.querySelectorAll("iframe")]
+            .map(frame => frame.contentDocument && find(frame.contentDocument))
+            .find(Boolean);
+        const input = find(document);
+        if (!input) return;
+        input.value = path;
+        ["input", "change", "blur"].forEach(type => input.dispatchEvent(new Event(type)));
+    };
+
     function crumbs() {
         const frame = document.getElementById("leftcontent");
         const list = frame && frame.contentDocument && frame.contentDocument.getElementById("crumblist");
@@ -542,25 +571,45 @@
     }
 
     style(document);
-    if (document.getElementById("leftcontent")) mainPage();
-    else if (location.pathname.startsWith("/settings/")) settingsPage("Settings");
-    else if (location.pathname.startsWith("/html/docs/help")) settingsPage("Help");
+    if (window.top !== window) return;
 
-    const panelBack = window.lyrionGoBack;
-    window.lyrionGoBack = () => {
-        if (panelBack && panelBack()) return true;
-        if (document.documentElement.dataset.view === "playing") {
+    const root = document.documentElement;
+    root.classList.add("lg-boot");
+    if (!app) root.classList.add("lg-web");
+
+    window.lyrionWebBack = () => {
+        if (root.dataset.view === "playing") {
             view("library");
             return true;
         }
         return false;
     };
 
-    setInterval(() => {
+    function start() {
+        if (location.pathname.startsWith("/settings/")) settingsPage("Settings");
+        else if (location.pathname.startsWith("/html/docs/help")) settingsPage("Help");
+        else if (document.getElementById("leftcontent")) mainPage();
         style(document);
-        artwork();
-        crumbs();
-        trim(document);
-        saveState();
-    }, 300);
+        root.classList.remove("lg-boot");
+
+        setInterval(() => {
+            style(document);
+            artwork();
+            crumbs();
+            trim(document);
+            browse(document);
+            saveState();
+        }, 300);
+    }
+
+    window.addEventListener("load", () => {
+        const main = !/^\/(settings\/|html\/docs\/)/.test(location.pathname);
+        const since = Date.now();
+        const wait = () => {
+            const panels = ["leftcontent", "rightcontent"].every(id => document.getElementById(id)?.closest(".x-border-panel"));
+            if (!main || panels || Date.now() - since > 4000) start();
+            else setTimeout(wait, 30);
+        };
+        wait();
+    });
 })();

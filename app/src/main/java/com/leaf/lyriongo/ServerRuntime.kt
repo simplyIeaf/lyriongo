@@ -12,9 +12,6 @@ class ServerRuntime(private val context: Context) {
     private val rootfs = File(context.filesDir, "rootfs")
     private val libs = File(context.filesDir, "lib")
     private val tmp = File(context.cacheDir, "tmp")
-    val data = File(context.filesDir, "lyrion")
-    val logs = File(data, "logs")
-    val output = File(logs, "output.log")
 
     private val abi: String
         get() = when (val name = File(context.applicationInfo.nativeLibraryDir).name) {
@@ -67,8 +64,10 @@ class ServerRuntime(private val context: Context) {
     }
 
     fun launch(port: Int): Process {
-        listOf(libs, tmp, logs, File(data, "prefs"), File(data, "cache"), File(data, "playlists"))
-            .forEach { it.mkdirs() }
+        Storage.prepare(context)
+        val cache = File(context.filesDir, "lyrion/cache")
+        listOf(libs, tmp, cache).forEach { it.mkdirs() }
+        installPlugin("plugin", File(rootfs, "opt/lyrion/Slim/Plugin/LyrionGo"))
         val native = context.applicationInfo.nativeLibraryDir
         val talloc = File(libs, "libtalloc.so.2")
         talloc.delete()
@@ -84,33 +83,44 @@ class ServerRuntime(private val context: Context) {
             "-b", "/proc",
             "-b", "/sys",
             "-b", "/storage",
-            "-b", "${data.path}:/data/lyrion",
             "-b", "${tmp.path}:/tmp",
             "-w", "/opt/lyrion"
         )
-        if (File("/storage/emulated/0").canRead()) command += listOf("-b", "/storage/emulated/0")
+        command += listOf("-b", "/storage/emulated/0", "-b", "${cache.path}:/data/cache")
         command += listOf(
             "/usr/bin/perl", "slimserver.pl",
-            "--prefsdir", "/data/lyrion/prefs",
-            "--cachedir", "/data/lyrion/cache",
-            "--logdir", "/data/lyrion/logs",
+            "--prefsdir", Storage.prefs.path,
+            "--cachedir", "/data/cache",
+            "--cliaddr", "127.0.0.1",
+            "--logdir", Storage.logs.path,
             "--httpport", port.toString(),
             "--norestart"
         )
 
-        val builder = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output)
+        val builder = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(File(Storage.logs, "output.log"))
         builder.environment().apply {
             clear()
             put("PROOT_LOADER", "$native/libproot_loader.so")
             put("PROOT_TMP_DIR", tmp.path)
             put("LD_LIBRARY_PATH", "${libs.path}:$native")
             put("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
-            put("HOME", "/data/lyrion")
+            put("HOME", Storage.root.path)
             put("TMPDIR", "/tmp")
             put("LANG", "C.UTF-8")
             put("TZ", TimeZone.getDefault().id)
+            put("LYRIONGO_TOKEN", Settings(context).token)
         }
         return builder.start()
+    }
+
+    private fun installPlugin(source: String, target: File) {
+        val children = context.assets.list(source).orEmpty()
+        if (children.isEmpty()) {
+            target.parentFile?.mkdirs()
+            context.assets.open(source).use { input -> target.outputStream().use { input.copyTo(it) } }
+        } else {
+            children.forEach { installPlugin("$source/$it", File(target, it)) }
+        }
     }
 
     private fun writeSystemFiles() {
@@ -129,7 +139,7 @@ class ServerRuntime(private val context: Context) {
         val passwd = File(rootfs, "etc/passwd")
         val uid = Os.getuid()
         if (passwd.readLines().none { it.startsWith("lyrion:") }) {
-            passwd.appendText("lyrion:x:$uid:$uid::/data/lyrion:/bin/sh\n")
+            passwd.appendText("lyrion:x:$uid:$uid::${Storage.root.path}:/bin/sh\n")
         }
     }
 

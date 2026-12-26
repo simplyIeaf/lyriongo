@@ -60,7 +60,7 @@
     <h2>library</h2>
     <div class="card">
         <div class="row"><svg viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><div class="text">Music folder<div class="value" id="folder"></div></div><button id="pick">change</button></div>
-        <div class="row" id="files"><svg viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4"/></svg><div class="text">File access<div class="value">Needed to read your music</div></div><button id="allowFiles">allow</button></div>
+        <div class="row" id="files"><svg viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4"/></svg><div class="text">File access<div class="value">Needed for the LyrionGo folder and your music</div></div><button id="allowFiles">allow</button></div>
     </div>
     <h2>server</h2>
     <div class="card">

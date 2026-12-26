@@ -14,12 +14,15 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.DocumentsContract
+import android.webkit.CookieManager
+import android.webkit.HttpAuthHandler
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import org.json.JSONObject
+import java.io.File
 import android.provider.Settings as AndroidSettings
 
 class MainActivity : Activity() {
@@ -28,6 +31,9 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private var showingServer = false
     private var clearHistory = false
+    private var pickField = ""
+    private var servedPort = 0
+    private var pickFilter = ""
 
     private val watch = object : Runnable {
         override fun run() {
@@ -45,13 +51,25 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.javaScriptCanOpenWindowsAutomatically = true
+        web.settings.allowFileAccess = false
+        web.settings.allowContentAccess = false
         web.addJavascriptInterface(Bridge(), "LyrionHost")
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
-                if (url.scheme == "file" || url.host == "127.0.0.1") return false
-                open(Intent(Intent.ACTION_VIEW, url))
+                if (local(url) || url.toString().startsWith("file:///android_asset/")) return false
+                if (url.scheme in listOf("http", "https", "mailto")) open(Intent(Intent.ACTION_VIEW, url))
                 return true
+            }
+
+            override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String) {
+                if (local(Uri.parse(view.url ?: settings.url)) && host.startsWith("127.0.0.1") &&
+                    handler.useHttpAuthUsernamePassword()
+                ) {
+                    handler.proceed("lyriongo", settings.token)
+                } else {
+                    handler.cancel()
+                }
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -59,10 +77,8 @@ class MainActivity : Activity() {
                     view.clearHistory()
                     clearHistory = false
                 }
-                if (url.startsWith("http://127.0.0.1")) {
-                    for (script in listOf("panel.js", "web.js")) {
-                        view.evaluateJavascript(assets.open(script).bufferedReader().use { it.readText() }, null)
-                    }
+                if (local(Uri.parse(url))) {
+                    view.evaluateJavascript(assets.open("panel.js").bufferedReader().use { it.readText() }, null)
                 }
             }
         }
@@ -93,7 +109,9 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        web.evaluateJavascript("Boolean(window.lyrionGoBack && window.lyrionGoBack())") { handled ->
+        web.evaluateJavascript(
+            "Boolean((window.lyrionGoBack && window.lyrionGoBack()) || (window.lyrionWebBack && window.lyrionWebBack()))"
+        ) { handled ->
             if (handled != "true") {
                 if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
             }
@@ -106,27 +124,61 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         val uri = data?.data
-        if (requestCode != PICK_FOLDER || resultCode != RESULT_OK || uri == null) return
-        val path = pathOf(uri)
+        if (resultCode != RESULT_OK || uri == null) return
+        if (requestCode != PICK_FOLDER && requestCode != PICK_SETTING_FOLDER && requestCode != PICK_SETTING_FILE) return
+        val path = pathOf(uri, requestCode != PICK_SETTING_FILE)
         if (path == null) {
-            Toast.makeText(this, "Pick a folder on internal storage or an SD card", Toast.LENGTH_LONG).show()
+            toast("Pick something on internal storage or an SD card")
             return
         }
-        settings.musicFolder = path
-        Server.folderUpdated(this)
+        if (requestCode == PICK_FOLDER) {
+            settings.musicFolder = path
+            Server.folderUpdated(this)
+            return
+        }
+        val types = pickFilter.substringAfter("filetype:", "")
+        if (requestCode == PICK_SETTING_FILE && types.isNotEmpty() &&
+            File(path).extension.lowercase() !in types.split(",", "|")
+        ) {
+            toast("Pick a .$types file")
+            return
+        }
+        web.evaluateJavascript(
+            "window.lyrionPicked && window.lyrionPicked(${JSONObject.quote(pickField)}, ${JSONObject.quote(path)})",
+            null
+        )
     }
 
-    private fun pathOf(uri: Uri): String? {
+    private fun pathOf(uri: Uri, tree: Boolean): String? {
+        val id = if (tree) DocumentsContract.getTreeDocumentId(uri) else DocumentsContract.getDocumentId(uri)
+        if (uri.authority == "com.android.providers.downloads.documents" && id.startsWith("raw:")) {
+            return id.removePrefix("raw:")
+        }
         if (uri.authority != "com.android.externalstorage.documents") return null
-        val (volume, relative) = DocumentsContract.getTreeDocumentId(uri).split(":", limit = 2)
-            .let { it[0] to it.getOrElse(1) { "" } }
+        val volume = id.substringBefore(":")
+        val relative = id.substringAfter(":", "")
         val root = if (volume == "primary") Environment.getExternalStorageDirectory().path else "/storage/$volume"
         return if (relative.isEmpty()) root else "$root/$relative"
     }
 
+    private fun documentOf(path: String): Uri? {
+        val primary = Environment.getExternalStorageDirectory().path
+        if (path != primary && !path.startsWith("$primary/")) return null
+        return DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents",
+            "primary:" + path.removePrefix(primary).trim('/')
+        )
+    }
+
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+
+    private fun local(url: Uri) = url.scheme == "http" && url.host == "127.0.0.1" && url.port == servedPort
+
     private fun show(server: Boolean) {
         showingServer = server
         clearHistory = true
+        servedPort = settings.port
+        if (server) CookieManager.getInstance().setCookie(settings.url, "lyriongo=${settings.token}; path=/; HttpOnly; SameSite=Strict")
         web.loadUrl(if (server) settings.url else "file:///android_asset/host.html")
     }
 
@@ -134,7 +186,7 @@ class MainActivity : Activity() {
         try {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, "No app can open this", Toast.LENGTH_SHORT).show()
+            toast("No app can open this")
         }
     }
 
@@ -153,11 +205,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun hasFiles() = if (Build.VERSION.SDK_INT >= 30) {
-        Environment.isExternalStorageManager()
-    } else {
-        checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-    }
+    private fun hasFiles() = Storage.allowed(this)
 
     private fun askFiles() {
         if (Build.VERSION.SDK_INT >= 30) {
@@ -181,7 +229,27 @@ class MainActivity : Activity() {
             .toString()
 
         @JavascriptInterface
-        fun start() = runOnUiThread { ServerService.send(this@MainActivity, ServerService.START) }
+        fun start() = runOnUiThread {
+            if (hasFiles()) ServerService.send(this@MainActivity, ServerService.START) else askFiles()
+        }
+
+        @JavascriptInterface
+        fun pick(field: String, filter: String, current: String) = runOnUiThread {
+            if (!hasFiles()) {
+                askFiles()
+                return@runOnUiThread
+            }
+            pickField = field
+            pickFilter = filter
+            val folder = filter == "foldersonly"
+            val intent = if (folder) {
+                Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            } else {
+                Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            }
+            documentOf(current)?.let { intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
+            startActivityForResult(intent, if (folder) PICK_SETTING_FOLDER else PICK_SETTING_FILE)
+        }
 
         @JavascriptInterface
         fun stop() = runOnUiThread { ServerService.send(this@MainActivity, ServerService.STOP) }
@@ -219,5 +287,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val PICK_FOLDER = 10
+        private const val PICK_SETTING_FOLDER = 11
+        private const val PICK_SETTING_FILE = 12
     }
 }

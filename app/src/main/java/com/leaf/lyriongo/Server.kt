@@ -1,6 +1,7 @@
 package com.leaf.lyriongo
 
 import android.content.Context
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -55,6 +56,10 @@ object Server {
         val settings = Settings(context)
         val runtime = ServerRuntime(context)
         try {
+            if (!Storage.allowed(context)) {
+                update(State.FAILED, "Allow file access, then press start")
+                return
+            }
             if (runtime.needsInstall) {
                 update(State.INSTALLING)
                 runtime.install()
@@ -112,20 +117,22 @@ object Server {
     private fun configure(settings: Settings) {
         rpc(settings, "pref", "wizardDone", 1)
         rpc(settings, "pref", "checkVersion", 0)
-        if (settings.folderChanged) applyFolder(settings)
+        applyFolders(settings)
     }
 
-    private fun applyFolder(settings: Settings) {
-        rpc(settings, "pref", "playlistdir", "/data/lyrion/playlists")
-        if (rpc(settings, "pref", "mediadirs", JSONArray().put(settings.musicFolder)) != null) {
+    private fun applyFolders(settings: Settings) {
+        if (settings.playlistsPending && rpc(settings, "pref", "playlistdir", Storage.playlists.path) != null) {
+            settings.playlistsPending = false
+        }
+        if (settings.musicPending && rpc(settings, "pref", "mediadirs", JSONArray().put(settings.musicFolder)) != null) {
             rpc(settings, "rescan")
-            settings.folderChanged = false
+            settings.musicPending = false
         }
     }
 
     fun folderUpdated(context: Context) {
         val settings = Settings(context)
-        worker.execute { if (state == State.RUNNING) applyFolder(settings) }
+        worker.execute { if (state == State.RUNNING) applyFolders(settings) }
     }
 
     private fun rpc(settings: Settings, vararg command: Any): String? = try {
@@ -137,6 +144,8 @@ object Server {
         connection.connectTimeout = 2000
         connection.readTimeout = 5000
         connection.doOutput = true
+        val login = Base64.encodeToString("lyriongo:${settings.token}".toByteArray(), Base64.NO_WRAP)
+        connection.setRequestProperty("Authorization", "Basic $login")
         connection.outputStream.use { it.write(body.toString().toByteArray()) }
         connection.inputStream.bufferedReader().use { it.readText() }
     } catch (e: Exception) {

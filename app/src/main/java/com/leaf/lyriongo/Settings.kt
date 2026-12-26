@@ -1,7 +1,7 @@
 package com.leaf.lyriongo
 
 import android.content.Context
-import android.os.Environment
+import java.util.UUID
 
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -11,13 +11,20 @@ class Settings(context: Context) {
         set(value) = prefs.edit().putInt("port", value).apply()
 
     var musicFolder: String
-        get() = prefs.getString("musicFolder", null)
-            ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC).absolutePath
-        set(value) = prefs.edit().putString("musicFolder", value).putBoolean("folderChanged", true).apply()
+        get() = prefs.getString("musicFolder", null) ?: Storage.music.path
+        set(value) = prefs.edit().putString("musicFolder", value).putBoolean("musicPending", true).apply()
 
-    var folderChanged: Boolean
-        get() = prefs.getBoolean("folderChanged", true)
-        set(value) = prefs.edit().putBoolean("folderChanged", value).apply()
+    var musicPending: Boolean
+        get() = prefs.getBoolean("musicPending", true)
+        set(value) = prefs.edit().putBoolean("musicPending", value).apply()
+
+    var playlistsPending: Boolean
+        get() = prefs.getBoolean("playlistsPending", true)
+        set(value) = prefs.edit().putBoolean("playlistsPending", value).apply()
+
+    val token: String
+        get() = prefs.getString("token", null)
+            ?: UUID.randomUUID().toString().also { prefs.edit().putString("token", it).apply() }
 
     var startOnBoot: Boolean
         get() = prefs.getBoolean("startOnBoot", false)
