@@ -2,12 +2,23 @@
     if (window.top !== window || document.getElementById("lyrion-go")) return;
 
     const offline = location.protocol === "file:";
+    const theme = document.documentElement.dataset.lgTheme || LyrionHost.theme();
+    const paint = text => theme !== "white" ? text : text.replace(/(#|%23)([0-9a-f]{6}|[0-9a-f]{3})\b/gi, (match, mark, hex) => {
+        const full = (hex.length === 3 ? hex.replace(/./g, "$&$&") : hex).toLowerCase();
+        if (full === "c6fd9c") return mark + "3f7d1f";
+        if (full === "142010") return mark + "e5f4da";
+        const value = parseInt(full.slice(0, 2), 16);
+        if (full !== full.slice(0, 2).repeat(3)) return match;
+        const flipped = value >= 85 && value <= 160 ? Math.round((255 - value) * 0.8) : 255 - value;
+        return mark + flipped.toString(16).padStart(2, "0").repeat(3);
+    });
+    if (offline) document.body.style.background = theme === "white" ? "#fff" : "#000";
     const host = document.createElement("div");
     host.id = "lyrion-go";
     document.body.appendChild(host);
     const root = host.attachShadow({ mode: "open" });
 
-    root.innerHTML = `
+    root.innerHTML = paint(`
 <style>
     * { box-sizing: border-box; font-family: "JetBrains Mono", "Roboto Mono", monospace; -webkit-tap-highlight-color: transparent; }
     [hidden] { display: none !important; }
@@ -30,6 +41,11 @@
     nav button svg { width: 22px; height: 22px; }
     nav button.on { color: #c6fd9c; }
     nav button.on span { background: #142010; }
+    #update { position: fixed; inset: 0; z-index: 50000; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(0, 0, 0, .7); color: #e4e4e4; }
+    #update .box { width: 100%; max-width: 320px; padding: 20px; border: 1px solid #222; border-radius: 18px; background: #0a0a0a; font-size: 13px; line-height: 1.6; text-align: center; }
+    #update .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+    #update button { height: 40px; }
+    #update #yes { background: #c6fd9c; border-color: #c6fd9c; color: #000; }
     @media (min-width: 600px) {
         #panel { padding: 0 12px 24px 97px; }
         #panel > header { margin-left: -97px; }
@@ -86,7 +102,8 @@
         <label class="row"><svg viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="15" height="9" rx="2"/><path d="M21 10.5v3M11.5 9.5l-2 3h4l-2 3"/></svg><div class="text">Disable battery optimisation<div class="value">Keeps the server alive in the background</div></div><input id="battery" type="checkbox"></label>
     </div>
 </div></div>
-<nav hidden></nav>`;
+<nav hidden></nav>
+<div id="update" hidden><div class="box"><div>Update available, would you like to update?</div><div class="choices"><button id="yes">Yes</button><button id="no">No</button></div></div></div>`);
 
     const $ = id => root.getElementById(id);
     const names = {
@@ -186,5 +203,18 @@
 
     if (offline) show(LyrionHost.tab());
     else if (LyrionHost.tab() === "server") window.lyrionGo(true);
-    setInterval(refresh, 500);
+    const offer = () => $("update").hidden = !LyrionHost.update();
+    $("yes").onclick = () => {
+        LyrionHost.answerUpdate(true);
+        offer();
+    };
+    $("no").onclick = () => {
+        LyrionHost.answerUpdate(false);
+        offer();
+    };
+    offer();
+    setInterval(() => {
+        offer();
+        refresh();
+    }, 500);
 })();

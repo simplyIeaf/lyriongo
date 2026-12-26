@@ -22,6 +22,10 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("playlistsPending", true)
         set(value) = prefs.edit().putBoolean("playlistsPending", value).apply()
 
+    var theme: String
+        get() = prefs.getString("theme", null) ?: "black"
+        set(value) = prefs.edit().putString("theme", value).apply()
+
     val token: String
         get() = prefs.getString("token", null)
             ?: UUID.randomUUID().toString().also { prefs.edit().putString("token", it).apply() }

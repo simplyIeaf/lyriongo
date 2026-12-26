@@ -3,6 +3,12 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val versionMatch = Regex("""(?m)^\s*version\s*=\s*"(\d+)\.(\d+)\.(\d+)"""")
+    .find(rootProject.file("version.toml").readText())
+    ?.destructured
+    ?: error("version.toml needs a line like version = \"1.0.0\"")
+val (major, minor, patch) = versionMatch
+
 android {
     namespace = "com.leaf.lyriongo"
     compileSdk = 35
@@ -11,8 +17,8 @@ android {
         applicationId = "com.leaf.lyriongo"
         minSdk = 26
         targetSdk = 34
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
-        versionName = "1.0"
+        versionCode = major.toInt() * 10000 + minor.toInt() * 100 + patch.toInt()
+        versionName = "$major.$minor.$patch"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 

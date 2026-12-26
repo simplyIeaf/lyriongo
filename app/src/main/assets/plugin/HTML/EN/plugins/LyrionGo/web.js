@@ -5,7 +5,17 @@
     const app = !!window.LyrionHost;
     const embedded = window.top !== window && window.name === "lg-settings" && location.pathname.startsWith("/settings/");
 
+    const theme = document.documentElement.dataset.lgTheme || "black";
     const accent = "#c6fd9c";
+    const paint = text => theme !== "white" ? text : text.replace(/(#|%23)([0-9a-f]{6}|[0-9a-f]{3})\b/gi, (match, mark, hex) => {
+        const full = (hex.length === 3 ? hex.replace(/./g, "$&$&") : hex).toLowerCase();
+        if (full === "c6fd9c") return mark + "3f7d1f";
+        if (full === "142010") return mark + "e5f4da";
+        const value = parseInt(full.slice(0, 2), 16);
+        if (full !== full.slice(0, 2).repeat(3)) return match;
+        const flipped = value >= 85 && value <= 160 ? Math.round((255 - value) * 0.8) : 255 - value;
+        return mark + flipped.toString(16).padStart(2, "0").repeat(3);
+    });
     const paths = {
         check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
         back: '<path d="M15 5l-7 7 7 7"/>',
@@ -132,6 +142,9 @@
         #ctrlPlaytimePanel { position: relative !important; display: flex; flex-wrap: wrap; justify-content: space-between; margin: 10px 0 20px; padding: 0; width: 100%; height: auto !important; }
         #ctrlPlaytimePanel > div:has(#ctrlProgress) { order: -1; width: 100%; }
         #ctrlPlaytime, #ctrlPlaytimeRight { position: static !important; float: none !important; font-size: 11px; color: #777; }
+        #ctrlPlaytimeRight { font-size: 0 !important; }
+        #ctrlRemainingTime { font-size: 11px; }
+        #ctrlPlayNum, #ctrlSongCount { display: none; }
         #ctrlProgress { display: flex; align-items: center; width: 100% !important; height: 24px !important; position: static !important; float: none !important; background: none !important; margin: 0 !important; }
         #ctrlProgress img { display: block; padding: 0; border: 0; background: none !important; content: url("data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"); }
         #ctrlProgress .progressLeft, #ctrlProgress .progressRight { width: 0 !important; }
@@ -190,6 +203,7 @@
 
         #inner_header { display: flex; align-items: center; min-height: 52px; height: auto !important; padding: 0 12px !important; background: #000 !important; border: 0 !important; }
         #inner_header .pagetitle { display: flex; flex: 1; justify-content: space-between; align-items: center; position: static !important; font-size: 15px; padding-left: 4px; }
+        #inner_header, #inner_header .pagetitle, #inner_header .pagetitle * { color: #e4e4e4 !important; }
         #headerSearch { position: static !important; display: flex; }
         #headerSearchBtn { width: 38px !important; height: 38px !important; border: 1px solid #222 !important; border-radius: 12px; background: ${url("search")} center / 20px no-repeat !important; }
         .crumblist { margin: 0 12px 10px; padding: 10px 14px; font-size: 11px; color: #444 !important; white-space: nowrap; overflow-x: auto; border: 1px solid #1c1c1c !important; border-radius: 12px; background: #000 !important; }
@@ -462,16 +476,10 @@
             .lg-view { left: 85px !important; bottom: 0 !important; }
             html.lg-frame.lg-brand body { padding-bottom: 0; }
             html.lg-frame.lg-brand #inner_header, html.lg-frame.lg-brand #maincontent { box-sizing: border-box; padding-left: 85px !important; }
-            #settingsForm, #homeMenu, #browsedbList, #browsedblist, #mainbody, .crumblist { box-sizing: border-box; max-width: 760px; margin-left: auto !important; margin-right: auto !important; }
+            #settingsForm { box-sizing: border-box; max-width: 760px; margin-left: auto !important; margin-right: auto !important; }
+            .lg-view.lg-right #rightcontent { box-sizing: border-box; max-width: 640px; margin: 0 auto !important; }
             #settingsForm { width: 100%; }
             html.lg-frame.lg-brand #settingsTabs { max-width: 736px; margin: 0 auto !important; }
-        }
-        @media (min-width: 900px) {
-            .lg-view { visibility: visible !important; pointer-events: auto !important; }
-            .lg-view.lg-left { right: 380px !important; }
-            .lg-view.lg-right { left: auto !important; width: 380px !important; border-left: 1px solid #141414; }
-            #lg-nav [data-tab="playing"], html.lg-web #lg-nav { display: none; }
-            html.lg-web .lg-view.lg-left { left: 0 !important; }
         }
         html.lg-boot body { visibility: hidden; }
         html.lg-web a[href*="settings/"], html.lg-web #settingsBtn, html.lg-web #settingsSelector { display: none !important; }
@@ -482,7 +490,7 @@
         if (!doc.getElementById("lg-style")) {
             const element = doc.createElement("style");
             element.id = "lg-style";
-            element.textContent = css;
+            element.textContent = theme === "white" ? paint(css).replace("color-scheme: dark", "color-scheme: light").replace("color-scheme: dark", "color-scheme: light").replace("invert(0.75)", "invert(0.25)") : css;
             doc.head.appendChild(element);
         }
         if (doc.defaultView.location.search.includes("page=help")) doc.documentElement.classList.add("lg-help-page");
@@ -497,7 +505,7 @@
         const element = document.createElement("button");
         element.id = id;
         element.setAttribute("aria-label", label);
-        element.innerHTML = svg(icon);
+        element.innerHTML = paint(svg(icon));
         element.onclick = action;
         document.body.appendChild(element);
         return element;
@@ -698,6 +706,7 @@
         });
         const filter = doc.getElementById("filterInput");
         if (filter) filter.placeholder = "search plugins";
+        themeSetting(doc);
         doc.querySelectorAll("iframe").forEach(frame => {
             if (frame.contentDocument) trim(frame.contentDocument);
         });
@@ -730,6 +739,25 @@
         element.classList.toggle("lg-saved", saved);
         const label = saved ? "saved" : "save";
         if (element.lastChild.textContent !== label) element.lastChild.textContent = label;
+    }
+
+    function themeSetting(doc) {
+        const skin = doc.getElementById("skin");
+        const section = skin && (skin.closest(".settingSection") || skin.closest(".settingGroup"));
+        if (!section || doc.getElementById("lg-theme")) return;
+        const copy = section.cloneNode(true);
+        copy.querySelector(".prefHead").textContent = "Themes";
+        copy.querySelectorAll(".prefDesc, img").forEach(element => element.remove());
+        const select = copy.querySelector("select");
+        select.id = "lg-theme";
+        select.name = "lg_theme";
+        select.textContent = "";
+        const applied = doc.documentElement.dataset.lgTheme || "black";
+        [["black", "Black"], ["white", "White"]].forEach(([value, label]) => {
+            select.add(new doc.defaultView.Option(label, value, value === applied, value === applied));
+        });
+        section.after(copy);
+        window.top.lyrionTheme?.(applied);
     }
 
     function browse(doc) {
@@ -792,6 +820,12 @@
     }
 
     if (!embedded) {
+        window.lyrionTheme = next => {
+            if (next === theme) return;
+            if (app) LyrionHost.setTheme(next);
+            location.reload();
+        };
+        if (app) LyrionHost.setTheme(theme);
         scale();
         window.addEventListener("orientationchange", () => setTimeout(scale, 200));
     }

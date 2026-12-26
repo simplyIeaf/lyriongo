@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.DocumentsContract
+import android.view.View
 import android.webkit.CookieManager
 import android.webkit.HttpAuthHandler
 import android.webkit.JavascriptInterface
@@ -24,6 +26,7 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import org.json.JSONObject
 import java.io.File
+import kotlin.concurrent.thread
 import android.provider.Settings as AndroidSettings
 
 class MainActivity : Activity() {
@@ -37,6 +40,7 @@ class MainActivity : Activity() {
     private var servedPort = 0
     @Volatile private var tab = "library"
     private var pickFilter = ""
+    @Volatile private var newer = ""
 
     private val watch = object : Runnable {
         override fun run() {
@@ -60,7 +64,6 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.useWideViewPort = true
         web.settings.loadWithOverviewMode = true
-        web.setBackgroundColor(Color.BLACK)
         web.settings.domStorageEnabled = true
         web.settings.javaScriptCanOpenWindowsAutomatically = true
         web.settings.allowFileAccess = false
@@ -94,7 +97,9 @@ class MainActivity : Activity() {
                 }
             }
         }
+        paint(settings.theme)
         web.clearCache(true)
+        thread { newer = Updates.newer(this) }
         setContentView(web)
         show(Server.state == Server.State.RUNNING)
 
@@ -108,6 +113,20 @@ class MainActivity : Activity() {
         if (settings.wanted && Server.state == Server.State.STOPPED) {
             ServerService.send(this, ServerService.START)
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun paint(theme: String) {
+        val white = theme == "white"
+        val color = if (white) Color.WHITE else Color.BLACK
+        web.setBackgroundColor(color)
+        window.setBackgroundDrawable(ColorDrawable(color))
+        window.statusBarColor = color
+        window.navigationBarColor = if (white && Build.VERSION.SDK_INT < 27) Color.BLACK else color
+        var flags = window.decorView.systemUiVisibility and
+            (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
+        if (white) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.decorView.systemUiVisibility = flags
     }
 
     override fun onStart() {
@@ -230,6 +249,24 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+        @JavascriptInterface
+        fun theme(): String = settings.theme
+
+        @JavascriptInterface
+        fun setTheme(name: String) {
+            settings.theme = if (name == "white") "white" else "black"
+            runOnUiThread { paint(settings.theme) }
+        }
+
+        @JavascriptInterface
+        fun update(): String = newer
+
+        @JavascriptInterface
+        fun answerUpdate(accepted: Boolean) {
+            newer = ""
+            if (accepted) runOnUiThread { open(Intent(Intent.ACTION_VIEW, Uri.parse(Updates.PAGE))) }
+        }
+
         @JavascriptInterface
         fun tab(): String = tab
 

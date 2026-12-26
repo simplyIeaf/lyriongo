@@ -7,6 +7,10 @@ use MIME::Base64 qw(decode_base64);
 use URI::Escape qw(uri_unescape);
 use Slim::Web::HTTP;
 use Slim::Control::Request;
+use Slim::Utils::Prefs;
+use Slim::Web::Settings::Server::UserInterface;
+
+my $prefs = preferences('plugin.lyriongo');
 
 our $incoming;
 my $version = time();
@@ -25,7 +29,24 @@ sub initPlugin {
     my $authorise = \&Slim::Web::HTTP::checkAuthorization;
     my $execute = \&Slim::Control::Request::execute;
 
+    my $interface = \&Slim::Web::Settings::Server::UserInterface::handler;
+
+    $prefs->init({ theme => 'black' });
+    preferences('server')->set('skin', 'Default');
+
     no warnings 'redefine';
+
+    *Slim::Web::HTTP::skins = sub {
+        return $_[0] ? (Default => 'Modern') : (DEFAULT => 'Default');
+    };
+
+    *Slim::Web::Settings::Server::UserInterface::handler = sub {
+        my ($self, $client, $params) = @_;
+        if ($params->{saveSettings} && defined $params->{lg_theme}) {
+            $prefs->set('theme', $params->{lg_theme} eq 'white' ? 'white' : 'black');
+        }
+        goto &$interface;
+    };
 
     *Slim::Web::HTTP::processHTTP = sub {
         local $incoming;
@@ -53,7 +74,10 @@ sub initPlugin {
             $response->remove_header('Expires', 'Last-Modified', 'ETag');
             if (ref $body && defined $$body) {
                 my $page = $$body;
-                $page =~ s{<head>}{<head><meta name="color-scheme" content="dark"><style>html,body{background:#000}</style>}i;
+                my $white = ($prefs->get('theme') || '') eq 'white';
+                my ($scheme, $back, $theme) = $white ? ('light', '#fff', 'white') : ('dark', '#000', 'black');
+                $page =~ s{<html\b}{<html data-lg-theme="$theme"}i;
+                $page =~ s{<head>}{<head><meta name="color-scheme" content="$scheme"><style>html,body{background:$back}</style>}i;
                 if ($page =~ s{</head>}{<script src="/plugins/LyrionGo/web.js?v=$version"></script></head>}i) {
                     use bytes;
                     splice(@_, 2, 1, \$page);

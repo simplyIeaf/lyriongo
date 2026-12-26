@@ -67,6 +67,9 @@ jobs:
     needs: runtime
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      actions: write
+      contents: write
     steps:
       - uses: actions/checkout@v7
 
@@ -98,3 +101,28 @@ jobs:
           path: LyrionGo.apk
           archive: false
           if-no-files-found: error
+
+      - name: Upload to draft release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' version.toml)"
+          tags="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.draft) | select([.tag_name, .name] | any(. == \"v$version\" or . == \"$version\")) | .tag_name")"
+          tag="${tags%%$'\n'*}"
+          if [ -z "$tag" ]; then
+            echo "No draft release for $version, skipping"
+            exit 0
+          fi
+          gh release upload "$tag" LyrionGo.apk --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Remove runtime artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        continue-on-error: true
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate \
+            --jq '.artifacts[] | select(.name | startswith("runtime-")) | .id' |
+            while read -r id; do
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+            done
