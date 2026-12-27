@@ -27,7 +27,8 @@ class ServerRuntime(private val context: Context) {
     val needsInstall: Boolean
         get() {
             val marker = File(rootfs, ".version")
-            return !marker.exists() || marker.readText() != bundledVersion
+            return !marker.exists() || marker.readText() != bundledVersion ||
+                File(rootfs, "usr/bin/perl").length() == 0L
         }
 
     fun install() {
@@ -60,7 +61,28 @@ class ServerRuntime(private val context: Context) {
                 target.setExecutable(source.canExecute())
             }
         }
+        ProcessBuilder("/system/bin/sync").start().waitFor()
         File(rootfs, ".version").writeText(bundledVersion)
+    }
+
+    fun repair() {
+        File(rootfs, ".version").delete()
+        File(context.filesDir, "lyrion/cache").listFiles().orEmpty()
+            .filter { file -> listOf("library.db", "cache.db", "artwork.db").any { file.name.startsWith(it) } }
+            .forEach { it.delete() }
+    }
+
+    fun reap() {
+        val native = context.applicationInfo.nativeLibraryDir
+        val own = android.os.Process.myPid()
+        File("/proc").listFiles().orEmpty().forEach { entry ->
+            val pid = entry.name.toIntOrNull() ?: return@forEach
+            if (pid == own) return@forEach
+            val line = runCatching { File(entry, "cmdline").readText() }.getOrNull() ?: return@forEach
+            if (line.startsWith("$native/libproot") || line.contains("slimserver.pl") || line.contains("scanner.pl")) {
+                android.os.Process.killProcess(pid)
+            }
+        }
     }
 
     fun launch(port: Int): Process {

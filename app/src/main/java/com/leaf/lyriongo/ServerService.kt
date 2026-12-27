@@ -5,8 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.LinkProperties
@@ -23,6 +25,10 @@ class ServerService : Service() {
 
     private var network: ConnectivityManager.NetworkCallback? = null
 
+    private val shutdown = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = Server.stop(context)
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -37,6 +43,7 @@ class ServerService : Service() {
         }
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(callback)
         network = callback
+        registerReceiver(shutdown, IntentFilter(Intent.ACTION_SHUTDOWN))
     }
 
     private fun refresh() {
@@ -52,8 +59,11 @@ class ServerService : Service() {
 
         val settings = Settings(this)
         val action = intent?.action ?: if (settings.wanted) START else STOP
+        settings.boot = Autostart.bootCount(this)
+        Autostart.clear(this)
         if (action == STOP) {
             settings.wanted = false
+            Autostart.sync(this)
             Server.stop(this) {
                 if (!Server.wanted && stopSelfResult(startId)) {
                     Server.listener = null
@@ -64,6 +74,7 @@ class ServerService : Service() {
         }
 
         settings.wanted = true
+        Autostart.sync(this)
         Server.listener = { refresh() }
         lock()
         if (action == RESTART) Server.restart(this) else Server.start(this)
@@ -71,6 +82,7 @@ class ServerService : Service() {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(shutdown)
         Server.listener = null
         network?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
         network = null

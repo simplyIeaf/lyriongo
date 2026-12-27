@@ -329,7 +329,12 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun setBoot(enabled: Boolean) {
+            if (settings.boot != Autostart.bootCount(this@MainActivity)) {
+                settings.wanted = false
+                settings.boot = Autostart.bootCount(this@MainActivity)
+            }
             settings.startOnBoot = enabled
+            Autostart.sync(this@MainActivity)
             if (enabled) runOnUiThread { if (!batteryUnrestricted()) askBattery() }
         }
 

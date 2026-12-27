@@ -152,6 +152,9 @@
         #ctrlProgress .progressFillRight { height: 4px !important; border-radius: 2px; background: #222 !important; }
         #ctrlProgress .progressIndicator { width: 12px !important; height: 12px !important; border-radius: 6px; background: ${accent} !important; }
 
+        html.lg-idle #ctrlCurrentTitle::before { content: "Nothing to play"; color: #777; }
+        html.lg-idle #ctrlTrackInfo, html.lg-idle #playList { display: none !important; }
+
         #ctrlBar { order: 2; display: flex !important; justify-content: center; align-items: center; gap: 8px; width: 100%; margin-bottom: 22px; }
         #ctrlBar tbody, #ctrlBar tr, #ctrlBar td:not([id]), #ctrlBar table:not([class*="btn"]) { display: contents !important; }
         #ctrlBar td[id], #ctrlBar td[id] > table { display: flex !important; align-items: center; justify-content: center; background: none !important; padding: 0 !important; }
@@ -647,6 +650,7 @@
         button("lg-help", "help", "Help", () => location.href = "/html/docs/help.html");
 
         navigation();
+        idle();
 
         document.querySelector(".lg-right").addEventListener("click", event => {
             if (event.target.closest('a[target="browser"]')) view("library");
@@ -661,6 +665,14 @@
         else mark(saved);
         if (app && saved === "server" && window.lyrionGo) window.lyrionGo(true);
         if (app) setTimeout(settingsFrame, 1200);
+    }
+
+    function idle() {
+        const title = document.getElementById("ctrlCurrentTitle");
+        if (!title) return;
+        const update = () => document.documentElement.classList.toggle("lg-idle", !title.textContent.trim());
+        new MutationObserver(update).observe(title, { childList: true, characterData: true, subtree: true });
+        update();
     }
 
     function settingsPage(title) {

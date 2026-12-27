@@ -32,11 +32,21 @@ class Settings(context: Context) {
 
     var startOnBoot: Boolean
         get() = prefs.getBoolean("startOnBoot", false)
-        set(value) = prefs.edit().putBoolean("startOnBoot", value).apply()
+        set(value) {
+            prefs.edit().putBoolean("startOnBoot", value).commit()
+        }
+
+    var boot: Int
+        get() = prefs.getInt("boot", -1)
+        set(value) {
+            prefs.edit().putInt("boot", value).commit()
+        }
 
     var wanted: Boolean
         get() = prefs.getBoolean("wanted", false)
-        set(value) = prefs.edit().putBoolean("wanted", value).apply()
+        set(value) {
+            prefs.edit().putBoolean("wanted", value).commit()
+        }
 
     var askedBattery: Boolean
         get() = prefs.getBoolean("askedBattery", false)
